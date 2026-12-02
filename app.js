@@ -37,18 +37,30 @@
   const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
   }).addTo(map);
+  const dark = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap contributors © CARTO',
+  });
   const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19, attribution: '© OpenStreetMap contributors',
   });
-  L.control.layers({ Satellite: sat, Streets: osm }, null, { position: 'topright' }).addTo(map);
-  L.control.scale({ imperial: false }).addTo(map);
+  L.control.layers({ Satellite: sat, Dark: dark, Streets: osm }, null, { position: 'topright' }).addTo(map);
+  L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
+
+  // cursor coordinates
+  const coordsEl = $('coords');
+  map.on('mousemove', (e) => {
+    const { lat, lng } = e.latlng;
+    coordsEl.hidden = false;
+    coordsEl.textContent = `${Math.abs(lat).toFixed(4)}°${lat < 0 ? 'S' : 'N'}  ${Math.abs(lng).toFixed(4)}°${lng < 0 ? 'W' : 'E'}`;
+  });
+  map.on('mouseout', () => { coordsEl.hidden = true; });
 
   const aoiLayer = L.featureGroup().addTo(map);
   let ring = null;       // [[lon,lat],...]
   let tooBig = false;
   let overlay = null, lookup = null, result = null, aoiRingForResult = null;
 
-  const shapeStyle = { color: '#ff6a3d', weight: 2, fillOpacity: 0.04, dashArray: '5 4' };
+  const shapeStyle = { color: '#ff6b35', weight: 2, fillColor: '#ff6b35', fillOpacity: 0.05, dashArray: '6 5' };
   const drawers = {
     box: new L.Draw.Rectangle(map, { shapeOptions: shapeStyle }),
     poly: new L.Draw.Polygon(map, { shapeOptions: shapeStyle, allowIntersection: false, showArea: true }),
@@ -74,10 +86,20 @@
     tooBig = km2 > B.MAX_AREA_KM2;
     // rough guide; the engine picks the finest overview level that fits in memory
     const res = km2 <= 6000 ? 20 : km2 <= 24000 ? 40 : km2 <= 96000 ? 80 : 160;
-    $('aoiInfo').className = tooBig ? 'muted err' : 'muted';
-    $('aoiInfo').textContent = tooBig
-      ? `Area is ${Math.round(km2).toLocaleString()} km², over the ${B.MAX_AREA_KM2.toLocaleString()} km² limit. Draw a smaller area.`
-      : `Area selected: ${Math.round(km2 * 100).toLocaleString()} ha (${km2.toLocaleString(undefined, { maximumFractionDigits: 1 })} km²) · ~${res} m resolution`;
+    const info = $('aoiInfo');
+    info.className = tooBig ? 'info err' : 'info ok';
+    if (tooBig) {
+      info.textContent = `Area is ${Math.round(km2).toLocaleString()} km², over the ${B.MAX_AREA_KM2.toLocaleString()} km² limit. Draw a smaller area.`;
+    } else {
+      const size = km2 >= 100 ? `${Math.round(km2).toLocaleString()} km²` : `${Math.round(km2 * 100).toLocaleString()} ha`;
+      info.innerHTML = '';
+      info.append(document.createTextNode(`${size} selected`));
+      const tag = document.createElement('span');
+      tag.className = 'tag'; tag.textContent = `~${res} m`;
+      tag.title = 'Processing resolution; larger areas run coarser to fit in memory';
+      info.append(tag);
+    }
+    $('hint').classList.add('gone');
     updateRunState();
   }
 
@@ -94,7 +116,10 @@
     setAoi(rect);
     map.fitBounds(rect.getBounds(), { padding: [30, 30] });
     $('before').value = p.before; $('after').value = p.after;
-    $('aoiInfo').textContent += ` · ${p.note}`;
+    const note = document.createElement('div');
+    note.className = 'hint'; note.textContent = p.note;
+    $('aoiInfo').after(note);
+    $('aoiInfo')._note?.remove(); $('aoiInfo')._note = note;
     updateRunState();
   };
 
@@ -116,28 +141,65 @@
   $('before').max = today; $('after').max = today;
   ['before', 'after'].forEach((id) => $(id).addEventListener('input', updateRunState));
   function updateRunState() {
-    $('run').disabled = !(ring && !tooBig && $('before').value && $('after').value && $('before').value < $('after').value);
+    const b = $('before').value, a = $('after').value;
+    const datesOk = !!(b && a && b < a);
+    $('stepArea').classList.toggle('done', !!ring && !tooBig);
+    $('stepDates').classList.toggle('done', datesOk);
+    const gap = $('gap').querySelector('span');
+    $('gap').className = 'info';
+    if (b && a && !datesOk) { gap.textContent = 'The after date must be later than the before date.'; $('gap').className = 'info err'; }
+    else if (datesOk) {
+      const days = Math.round((new Date(a) - new Date(b)) / 864e5);
+      gap.textContent = `${days.toLocaleString()} days between images` +
+        (days > 90 ? ' · long gaps let vegetation change, which can look like burning' : '');
+    } else gap.textContent = 'Pick a date on each side of the fire.';
+    if (!running) $('run').disabled = !(ring && !tooBig && datesOk);
   }
 
   /* ------------------------------------------------------------------ run */
   const logEl = $('log');
+  // stage tracking from the engine's log lines: 0 imagery, 1 before, 2 after, 3 classify
+  const STAGE_NAMES = ['Finding Sentinel-2 imagery…', 'Building before-fire composite…', 'Building after-fire composite…', 'Classifying pixels…'];
+  let stage = 0, stageFrac = 0;
+  function setProgress(st, frac, label) {
+    stage = st; stageFrac = Math.max(0, Math.min(1, frac));
+    const pct = Math.round(100 * (stage + stageFrac) / 4);
+    $('pFill').style.width = pct + '%';
+    $('pPct').textContent = pct + '%';
+    $('pStage').textContent = label || STAGE_NAMES[Math.min(stage, 3)];
+    [...$('stages').children].forEach((li, i) => {
+      li.className = i < stage ? 'done' : i === stage && stage < 4 ? 'active' : '';
+    });
+  }
   function log(msg, cls) {
     const line = document.createElement('div');
     line.textContent = msg;
     if (cls) line.className = cls;
     logEl.appendChild(line);
     logEl.scrollTop = logEl.scrollHeight;
+    let m;
+    if (msg.startsWith('Before composite')) setProgress(1, 0);
+    else if (msg.startsWith('After composite')) setProgress(2, 0);
+    else if (msg.startsWith('Computing dNBR')) setProgress(3, 0.3);
+    else if ((m = msg.match(/filled ([\d.]+)% of area/)) && (stage === 1 || stage === 2)) setProgress(stage, +m[1] / 100);
+    else if (msg.startsWith('Area:') && stage === 0) setProgress(0, 0.8);
+    else if (/before-scenes/.test(msg) && stage === 0) setProgress(0, 0.5);
   }
+  let running = false;
 
   let controller = null;
   $('cancel').onclick = () => controller?.abort();
 
   $('run').onclick = async () => {
     logEl.textContent = '';
-    $('results').hidden = true;
+    $('results').hidden = true; $('mapPanel').hidden = true;
+    $('progress').hidden = false; $('progress').classList.remove('failed');
+    setProgress(0, 0.1);
     if (overlay) { map.removeLayer(overlay); overlay = null; }
     controller = new AbortController();
-    $('run').disabled = true; $('run').textContent = 'Working…'; $('cancel').hidden = false;
+    running = true;
+    $('run').disabled = true; $('run').classList.add('busy'); $('run').querySelector('.label').textContent = 'Mapping…';
+    $('cancel').hidden = false;
     const t0 = performance.now();
     try {
       result = await B.run({
@@ -153,12 +215,18 @@
       window.__burnscan = result; // handy for debugging in the console
       log(`Finished in ${((performance.now() - t0) / 1000).toFixed(0)} s`);
       lookup = B.makeLookup(result, aoiRingForResult);
+      setProgress(4, 0, 'Done');
+      $('progress').hidden = true;
       showResults();
     } catch (err) {
-      if (err.name === 'AbortError') log('Cancelled.', 'err');
-      else { console.error(err); log('Error: ' + err.message, 'err'); }
+      $('progress').classList.add('failed');
+      $('progress').querySelector('.adv').open = true;
+      if (err.name === 'AbortError') { log('Cancelled.', 'err'); $('pStage').textContent = 'Cancelled'; }
+      else { console.error(err); log('Error: ' + err.message, 'err'); $('pStage').textContent = 'Something went wrong'; }
     } finally {
-      $('run').textContent = 'Map burned area'; $('cancel').hidden = true; updateRunState();
+      running = false;
+      $('run').classList.remove('busy'); $('run').querySelector('.label').textContent = 'Map burned area';
+      $('cancel').hidden = true; updateRunState();
     }
   };
 
@@ -184,12 +252,12 @@
     const L_ = currentLayer();
     const cls = [[C.CLOUD, 'Cloud / shadow'], [C.SMOKE, 'Smoke / haze'], [C.NODATA, 'No usable imagery'], [C.WATER, 'Water'], [C.SNOW, 'Snow']];
     let html = '';
-    if (L_ === 'burn') html += swatch(B.CLASS_RGBA[C.BURNED], 'Burned') + swatch([255, 255, 255, 30], 'Unburned (clear)');
+    if (L_ === 'burn') html += swatch(B.CLASS_RGBA[C.BURNED], 'Burned') + swatch([255, 255, 255, 40], 'Unburned');
     if (L_ === 'dnbr') {
       const st = B.DNBR_STOPS, lo = st[0][0], hi = st[st.length - 1][0];
       const grad = st.map(([v, c]) => `rgb(${c}) ${(100 * (v - lo) / (hi - lo)).toFixed(1)}%`).join(',');
       html += `<div class="ramp" style="background:linear-gradient(90deg,${grad})"></div>
-        <div class="ticks"><span>−0.5 regrowth</span><span>0.1</span><span>0.27 low</span><span>0.66 high</span><span>1.0</span></div>`;
+        <div class="ticks"><span>Regrowth</span><span>Unburned</span><span>Low</span><span>Moderate</span><span>High</span></div>`;
     }
     html += cls.map(([c, l]) => swatch(B.CLASS_RGBA[c], l)).join('');
     $('legend').innerHTML = html;
@@ -197,16 +265,22 @@
 
   function showResults() {
     const s = result.stats;
-    $('results').hidden = false;
+    $('results').hidden = false; $('mapPanel').hidden = false;
+    $('resMeta').textContent = `${result.before} → ${result.after}`;
     $('kBurned').textContent = fmt(s.burnedHa);
-    $('kAcres').textContent = `${fmt(s.burnedAcres)} acres · ${fmt(s.burnedPctOfJudged, 1)}% of judged area`;
+    $('kAcres').textContent = `${fmt(s.burnedAcres)} acres · ${fmt(s.burnedPctOfJudged, 1)}% of clear area`;
     $('kObscured').textContent = fmt(s.obscuredPct, 1) + '%';
-    $('kObsDetail').textContent = `${fmt(s.obscuredHa)} ha` +
-      (s.obscuredPct > 0 ? ` · cloud ${fmt(s.cloudPct, 1)}% · smoke ${fmt(s.smokePct, 1)}% · other ${fmt(s.nodataPct, 1)}%` : '');
+    const parts = [['cloud', s.cloudPct], ['smoke', s.smokePct], ['other', s.nodataPct]].filter(([, v]) => v >= 0.05);
+    $('kObsDetail').textContent = s.obscuredPct > 0
+      ? `${fmt(s.obscuredHa)} ha · ` + parts.map(([k, v]) => `${k} ${fmt(v, 1)}%`).join(' · ')
+      : 'Clear on both dates';
 
     const total = s.counts.reduce((a, b, i) => a + (i ? b : 0), 0) || 1;
-    const segs = [[C.BURNED, '#e83e20'], [C.UNBURNED, '#4cc38a'], [C.WATER, '#3c82dc'], [C.CLOUD, '#cdd7e6'], [C.SMOKE, '#a88c6e'], [C.SNOW, '#eef5ff'], [C.NODATA, '#3c3c46']];
-    $('coverBar').innerHTML = segs.map(([c, col]) => s.counts[c] ? `<span title="${B.CLASS_NAMES[c]}: ${fmt(100 * s.counts[c] / total, 1)}%" style="width:${100 * s.counts[c] / total}%;background:${col}"></span>` : '').join('');
+    const segs = [[C.BURNED, '#f0522a', 'Burned'], [C.UNBURNED, '#3ecf8e', 'Unburned'], [C.WATER, '#3c82dc', 'Water'],
+      [C.CLOUD, '#c9d4e4', 'Cloud'], [C.SMOKE, '#a88c6e', 'Smoke'], [C.SNOW, '#eef5ff', 'Snow'], [C.NODATA, '#4a5160', 'No data']]
+      .filter(([c]) => s.counts[c]);
+    $('coverBar').innerHTML = segs.map(([c, col]) => `<span title="${B.CLASS_NAMES[c]}: ${fmt(100 * s.counts[c] / total, 1)}%" style="flex:${s.counts[c]};background:${col}"></span>`).join('');
+    $('coverKey').innerHTML = segs.map(([c, col, name]) => `<span><i style="background:${col}"></i>${name} <b>${fmt(100 * s.counts[c] / total, 1)}%</b></span>`).join('');
 
     $('detail').innerHTML = [
       ['Area analysed', `${fmt(s.aoiHa)} ha`],
@@ -223,7 +297,8 @@
     $('scenes').innerHTML = `<b>Before</b>${sceneList(result.scenes.pre)}<b>After</b>${sceneList(result.scenes.post)}`;
 
     drawOverlay();
-    map.fitBounds(lookup.bounds, { padding: [30, 30] });
+    $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    map.fitBounds(lookup.bounds, { paddingTopLeft: [30, 30], paddingBottomRight: [330, 30] });
   }
 
   function download(blob, name) {
@@ -231,7 +306,7 @@
     a.href = URL.createObjectURL(blob); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
-  const baseName = () => `burnscan_${result.tile}_${result.before}_${result.after}`;
+  const baseName = () => `burnscan_${String(result.tile).replace(/[^\w+-]+/g, '-')}_${result.before}_${result.after}`;
   $('dlClasses').onclick = () => download(B.exportGeoTIFF(result, 'classes'), baseName() + '_classes.tif');
   $('dlDnbr').onclick = () => download(B.exportGeoTIFF(result, 'dnbr'), baseName() + '_dnbr.tif');
   $('dlJson').onclick = () => {
