@@ -776,11 +776,13 @@
 
   const CLASS_RGBA = {
     [C.UNBURNED]: [0, 0, 0, 0],
-    [C.BURNED]: [232, 62, 32, 230],
-    [C.CLOUD]: [205, 215, 230, 200],
-    [C.SMOKE]: [168, 140, 110, 200],
-    [C.NODATA]: [60, 60, 70, 170],
-    [C.WATER]: [60, 130, 220, 110],
+    // class colours match the results charts (palette validated for colour-blind
+    // separation on the dark UI: burned/unburned/cloud/smoke/water)
+    [C.BURNED]: [231, 102, 36, 225],
+    [C.CLOUD]: [152, 135, 239, 175],
+    [C.SMOKE]: [210, 142, 5, 185],
+    [C.NODATA]: [74, 81, 96, 170],
+    [C.WATER]: [51, 140, 237, 120],
     [C.SNOW]: [235, 245, 255, 200],
   };
 
@@ -847,8 +849,8 @@
     ctx.putImageData(im, 0, 0);
     return canvas;
   }
-  const BURN_FILL = [205, 48, 26, 205];
-  const BURN_EDGE = [255, 168, 104, 255];
+  const BURN_FILL = [231, 102, 36, 215];
+  const BURN_EDGE = [255, 196, 128, 255];
 
   /**
    * Minimal GeoTIFF writer: single band, uncompressed, one strip, little-endian.

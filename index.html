@@ -116,6 +116,19 @@
           <div id="coverBar" class="bar"></div>
           <div id="coverKey" class="key"></div>
         </div>
+        <div class="chart">
+          <div class="sub">Burn severity <span class="sub-meta">USGS dNBR classes · burned pixels</span></div>
+          <div id="sevChart" class="sev" role="table" aria-label="Burned area by severity class"></div>
+        </div>
+        <div class="chart">
+          <div class="sub">dNBR distribution <span class="sub-meta">pixels clear on both dates</span></div>
+          <div id="histChart" class="hist"></div>
+          <div class="key">
+            <span><i style="background:var(--c-burned)"></i>Burned</span>
+            <span><i style="background:var(--c-unburned)"></i>Unburned</span>
+            <span><i class="tick"></i>Severity thresholds</span>
+          </div>
+        </div>
         <dl id="detail"></dl>
         <details class="adv">
           <summary><svg><use href="#i-chevron"/></svg>Scenes used</summary>
@@ -152,6 +165,7 @@
     <div id="coords" class="glass coords" hidden></div>
   </main>
 
+  <div id="ctip" class="ctip" role="tooltip" hidden></div>
   <script src="vendor/leaflet.js"></script>
   <script src="vendor/leaflet.draw.js"></script>
   <script src="vendor/proj4.js"></script>

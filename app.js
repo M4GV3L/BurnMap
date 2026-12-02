@@ -325,10 +325,17 @@
       : 'Clear on both dates';
 
     const total = s.counts.reduce((a, b, i) => a + (i ? b : 0), 0) || 1;
-    const segs = [[C.BURNED, '#f0522a', 'Burned'], [C.UNBURNED, '#3ecf8e', 'Unburned'], [C.WATER, '#3c82dc', 'Water'],
-      [C.CLOUD, '#c9d4e4', 'Cloud'], [C.SMOKE, '#a88c6e', 'Smoke'], [C.SNOW, '#eef5ff', 'Snow'], [C.NODATA, '#4a5160', 'No data']]
+    // fixed order + palette validated for colour-blind separation (see style.css tokens)
+    const segs = [[C.BURNED, 'var(--c-burned)', 'Burned'], [C.UNBURNED, 'var(--c-unburned)', 'Unburned'],
+      [C.CLOUD, 'var(--c-cloud)', 'Cloud'], [C.SMOKE, 'var(--c-smoke)', 'Smoke'], [C.WATER, 'var(--c-water)', 'Water'],
+      [C.SNOW, 'var(--c-snow)', 'Snow'], [C.NODATA, 'var(--c-nodata)', 'No data']]
       .filter(([c]) => s.counts[c]);
-    $('coverBar').innerHTML = segs.map(([c, col]) => `<span title="${B.CLASS_NAMES[c]}: ${fmt(100 * s.counts[c] / total, 1)}%" style="flex:${s.counts[c]};background:${col}"></span>`).join('');
+    $('coverBar').innerHTML = segs.map(([c, col]) => `<span data-c="${c}" style="flex:${s.counts[c]};background:${col}"></span>`).join('');
+    $('coverBar').querySelectorAll('span').forEach((el) => {
+      const c = +el.dataset.c, seg = segs.find((x) => x[0] === c);
+      tipOn(el, () => `<b>${seg[2]}</b><div class="r"><i style="background:${seg[1]}"></i>Share<span>${fmt(100 * s.counts[c] / total, 1)}%</span></div>` +
+        `<div class="r"><i style="background:transparent"></i>Area<span>${fmt(s.counts[c] * result.grid.pixelHa)} ha</span></div>`);
+    });
     $('coverKey').innerHTML = segs.map(([c, col, name]) => `<span><i style="background:${col}"></i>${name} <b>${fmt(100 * s.counts[c] / total, 1)}%</b></span>`).join('');
 
     $('detail').innerHTML = [
@@ -344,6 +351,9 @@
       ? arr.map((x) => `<div>${x.date} · ${x.id} · ${fmt(100 * x.pixels / result.grid.aoiCount, 1)}% of area</div>`).join('')
       : '<div>none — all candidate scenes were obscured</div>';
     $('scenes').innerHTML = `<b>Before</b>${sceneList(result.scenes.pre)}<b>After</b>${sceneList(result.scenes.post)}`;
+
+    renderSeverity();
+    renderHistogram();
 
     const warn = $('obsWarn');
     warn.hidden = s.obscuredPct < 25;
@@ -363,6 +373,107 @@
     drawOverlay();
     $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
     map.fitBounds(lookup.bounds, { paddingTopLeft: [30, 30], paddingBottomRight: [330, 30] });
+  }
+
+  /* --------------------------------------------------------------- charts */
+  const tip = $('ctip');
+  function tipOn(el, html) {
+    const move = (e) => {
+      const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+      let x = e.clientX + pad, y = e.clientY + pad;
+      if (x + w > innerWidth - 8) x = e.clientX - w - pad;
+      if (y + h > innerHeight - 8) y = e.clientY - h - pad;
+      tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    };
+    el.addEventListener('pointerenter', (e) => { tip.innerHTML = html(); tip.hidden = false; move(e); });
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerleave', () => { tip.hidden = true; });
+  }
+
+  // USGS dNBR severity classes (Key & Benson 2006), for pixels the model calls burned
+  const SEV = [
+    { name: 'High', lo: 0.66, hi: Infinity, col: 'var(--sev-high)' },
+    { name: 'Mod-high', lo: 0.44, hi: 0.66, col: 'var(--sev-modhigh)' },
+    { name: 'Mod-low', lo: 0.27, hi: 0.44, col: 'var(--sev-modlow)' },
+    { name: 'Low', lo: 0.10, hi: 0.27, col: 'var(--sev-low)' },
+    { name: 'Below 0.10', lo: -Infinity, hi: 0.10, col: 'var(--sev-verylow)', note: 'burned per model, but dNBR under the USGS low-severity threshold' },
+  ];
+  function renderSeverity() {
+    const { cls, dnbr, grid } = result;
+    const counts = SEV.map(() => 0);
+    let n = 0;
+    for (let i = 0; i < cls.length; i++) {
+      if (cls[i] !== C.BURNED || Number.isNaN(dnbr[i])) continue;
+      const v = dnbr[i];
+      counts[SEV.findIndex((c) => v >= c.lo && v < c.hi)]++; n++;
+    }
+    const el = $('sevChart');
+    if (!n) { el.innerHTML = '<p class="sev-empty">No burned pixels in this area.</p>'; return; }
+    const max = Math.max(...counts);
+    el.innerHTML = SEV.map((c, k) => `<div class="sev-row" role="row" data-k="${k}">
+        <span class="n" role="cell"><i style="background:${c.col}"></i>${c.name}</span>
+        <span class="track"><span class="fill" style="background:${c.col}" data-w="${(100 * counts[k] / max).toFixed(2)}"></span></span>
+        <span class="v" role="cell">${fmt(counts[k] * grid.pixelHa)}<small>ha</small></span></div>`).join('');
+    requestAnimationFrame(() => el.querySelectorAll('.fill').forEach((f) => { f.style.width = f.dataset.w + '%'; }));
+    el.querySelectorAll('.sev-row').forEach((row) => {
+      const k = +row.dataset.k, c = SEV[k];
+      const range = c.hi === Infinity ? `dNBR ≥ ${c.lo}` : c.lo === -Infinity ? `dNBR < ${c.hi}` : `dNBR ${c.lo}–${c.hi}`;
+      tipOn(row, () => `<b>${c.name} severity</b><div class="r"><i style="background:${c.col}"></i>${range}</div>` +
+        `<div class="r"><i style="background:transparent"></i>Area<span>${fmt(counts[k] * grid.pixelHa)} ha</span></div>` +
+        `<div class="r"><i style="background:transparent"></i>Share of burned<span>${fmt(100 * counts[k] / n, 1)}%</span></div>` +
+        (c.note ? `<div class="r" style="margin-top:4px">${c.note}</div>` : ''));
+    });
+  }
+
+  // Stacked histogram of dNBR for clear pixels: burned vs unburned, with severity thresholds
+  function renderHistogram() {
+    const { cls, dnbr, grid } = result;
+    const LO = -0.5, HI = 1.3, STEP = 0.05, NB = Math.round((HI - LO) / STEP);
+    const bu = new Float64Array(NB), un = new Float64Array(NB);
+    for (let i = 0; i < cls.length; i++) {
+      const c = cls[i];
+      if ((c !== C.BURNED && c !== C.UNBURNED) || Number.isNaN(dnbr[i])) continue;
+      const b = Math.min(NB - 1, Math.max(0, Math.floor((dnbr[i] - LO) / STEP)));
+      (c === C.BURNED ? bu : un)[b] += grid.pixelHa;
+    }
+    let peak = 0, peakBurned = 0;
+    for (let b = 0; b < NB; b++) { peak = Math.max(peak, bu[b] + un[b]); peakBurned = Math.max(peakBurned, bu[b]); }
+    // The unburned spike near 0 would flatten the burned tail, so the axis is capped
+    // at 2.5x the tallest burned bar; taller (unburned) bins are drawn with
+    // an axis-break notch and keep their exact values in the tooltip.
+    const max = peakBurned ? Math.min(peak, peakBurned * 2.5) : peak;
+    const clipped = max < peak;
+    const el = $('histChart');
+    if (!max) { el.innerHTML = '<p class="sev-empty">No clear pixels to chart.</p>'; return; }
+    const W = Math.max(200, el.clientWidth || 320), H = 132, padB = 16, padT = 14, ph = H - padB - padT;
+    const x = (v) => (W * (v - LO)) / (HI - LO), bw = W / NB;
+    const y = (v) => padT + ph - (ph * v) / max;
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Histogram of dNBR for burned and unburned pixels">`;
+    svg += `<line class="grid" x1="0" x2="${W}" y1="${padT}" y2="${padT}"/>`;
+    svg += `<text x="${W}" y="${padT - 4}" text-anchor="end">${fmt(max)} ha${clipped ? ' · axis clipped' : ''}</text>`;
+    for (const [v, lab] of [[0.10, 'low'], [0.27, 'mod'], [0.44, ''], [0.66, 'high']]) {
+      svg += `<line class="thr" x1="${x(v)}" x2="${x(v)}" y1="${padT}" y2="${H - padB}"/>`;
+      if (lab) svg += `<text class="thr-l" x="${x(v) + 3}" y="${padT + 9}">${lab}</text>`;
+    }
+    for (let b = 0; b < NB; b++) {
+      const x0 = b * bw + 0.6, w = Math.max(0.5, bw - 1.2);
+      const yb = y(Math.min(bu[b], max)), yu = y(Math.min(bu[b] + un[b], max));
+      svg += `<g class="bin" data-b="${b}">`;
+      if (un[b]) svg += `<rect x="${x0}" y="${yu}" width="${w}" height="${Math.max(0, yb - yu - (bu[b] ? 1 : 0))}" fill="var(--c-unburned)" rx="1"/>`;
+      if (bu[b]) svg += `<rect x="${x0}" y="${yb}" width="${w}" height="${H - padB - yb}" fill="var(--c-burned)"/>`;
+      if (bu[b] + un[b] > max) svg += `<path class="brk" d="M${x0 - 1} ${padT + 8} l${w + 2} -3 v3 l${-w - 2} 3 z"/>`;
+      svg += `<rect class="hit" x="${b * bw}" y="0" width="${bw}" height="${H}"/></g>`;
+    }
+    svg += `<line class="axis" x1="0" x2="${W}" y1="${H - padB}" y2="${H - padB}"/>`;
+    for (const v of [-0.5, 0, 0.5, 1.0]) svg += `<text x="${x(v)}" y="${H - 3}" text-anchor="${v === -0.5 ? 'start' : 'middle'}">${v.toFixed(1)}</text>`;
+    svg += '</svg>';
+    el.innerHTML = svg;
+    el.querySelectorAll('.bin').forEach((g) => {
+      const b = +g.dataset.b, lo = LO + b * STEP;
+      tipOn(g, () => `<b>dNBR ${lo.toFixed(2)} to ${(lo + STEP).toFixed(2)}</b>` +
+        `<div class="r"><i style="background:var(--c-burned)"></i>Burned<span>${fmt(bu[b])} ha</span></div>` +
+        `<div class="r"><i style="background:var(--c-unburned)"></i>Unburned<span>${fmt(un[b])} ha</span></div>`);
+    });
   }
 
   function countUp(el, target) {
