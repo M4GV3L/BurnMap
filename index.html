@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BurnScan</title>
+  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="stylesheet" href="vendor/leaflet.draw.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside id="panel">
+    <header>
+      <h1><span class="flame">◆</span> BurnScan</h1>
+      <p class="sub">Sentinel-2 burn-scar mapping · NBR / dNBR</p>
+    </header>
+
+    <section>
+      <h2><span class="n">1</span> Area</h2>
+      <div class="row">
+        <button id="drawBox" class="tool">▭ Draw box</button>
+        <button id="drawPoly" class="tool">⬠ Draw polygon</button>
+      </div>
+      <label>Or pick a region
+        <select id="preset">
+          <option value="">— choose a known fire —</option>
+        </select>
+      </label>
+      <form id="searchForm" class="row">
+        <input id="search" type="search" placeholder="Jump to a place…" autocomplete="off">
+        <button type="submit" class="tool">Go</button>
+      </form>
+      <p id="aoiInfo" class="muted">No area selected.</p>
+    </section>
+
+    <section>
+      <h2><span class="n">2</span> Dates</h2>
+      <div class="row">
+        <label>Before<input id="before" type="date"></label>
+        <label>After<input id="after" type="date"></label>
+      </div>
+      <details>
+        <summary>Advanced</summary>
+        <label>Search window (days) <input id="windowDays" type="number" min="3" max="90" value="20"></label>
+        <p class="hint">Before: scenes up to N days <em>before</em> the before date. After: scenes up to N days <em>after</em> the after date. Closest clear pixels win.</p>
+        <label>Max scenes per date <input id="maxScenes" type="number" min="1" max="10" value="4"></label>
+        <label>Smoke threshold (AOT) <input id="aotThreshold" type="number" min="0.1" max="3" step="0.05" value="0.6"></label>
+        <label>Cloud edge buffer (px) <input id="cloudBuffer" type="number" min="0" max="10" value="2"></label>
+        <label class="check"><input id="smooth" type="checkbox" checked> Smooth burn map (3×3 majority)</label>
+        <label>Model <input id="modelFile" type="file" accept=".json"></label>
+        <p id="modelInfo" class="hint"></p>
+      </details>
+    </section>
+
+    <button id="run" class="primary" disabled>Map burned area</button>
+    <button id="cancel" class="ghost" hidden>Cancel</button>
+
+    <section id="results" hidden>
+      <h2><span class="n">3</span> Results</h2>
+      <div class="kpis">
+        <div class="kpi burn"><div class="v" id="kBurned">–</div><div class="l">hectares burned</div><div class="s" id="kAcres"></div></div>
+        <div class="kpi cloud"><div class="v" id="kObscured">–</div><div class="l">too cloudy / smoky to judge</div><div class="s" id="kObsDetail"></div></div>
+      </div>
+      <div id="coverBar" class="bar"></div>
+      <dl id="detail"></dl>
+      <div class="layers" role="radiogroup">
+        <label><input type="radio" name="layer" value="burn" checked> Burn map</label>
+        <label><input type="radio" name="layer" value="dnbr"> dNBR</label>
+        <label><input type="radio" name="layer" value="mask"> Cloud / smoke mask</label>
+      </div>
+      <label class="slider">Opacity <input id="opacity" type="range" min="0" max="1" step="0.05" value="0.9"></label>
+      <div id="legend"></div>
+      <details>
+        <summary>Scenes used</summary>
+        <div id="scenes"></div>
+      </details>
+      <div class="row">
+        <button id="dlClasses" class="tool">⤓ Burn map GeoTIFF</button>
+        <button id="dlDnbr" class="tool">⤓ dNBR GeoTIFF</button>
+      </div>
+      <div class="row"><button id="dlJson" class="tool">⤓ Summary JSON</button></div>
+    </section>
+
+    <section>
+      <pre id="log" aria-live="polite"></pre>
+    </section>
+  </aside>
+  <main id="map"></main>
+
+  <script src="vendor/leaflet.js"></script>
+  <script src="vendor/leaflet.draw.js"></script>
+  <script src="vendor/proj4.js"></script>
+  <script src="vendor/mgrs.min.js"></script>
+  <script src="vendor/geotiff.js"></script>
+  <script src="model.js"></script>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
