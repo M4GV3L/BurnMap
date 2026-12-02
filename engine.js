@@ -825,9 +825,30 @@
       if (!rgba) continue;
       px[4 * k] = rgba[0]; px[4 * k + 1] = rgba[1]; px[4 * k + 2] = rgba[2]; px[4 * k + 3] = rgba[3];
     }
+    // Burn map: draw the burn as a deep-ember fill with a bright edge, so it reads as
+    // a perimeter rather than a flat block. Edge = burned pixel touching a non-burned one.
+    if (layer === 'burn') {
+      const burned = new Uint8Array(W * H);
+      for (let k = 0; k < W * H; k++) if (idx[k] >= 0 && cls[idx[k]] === C.BURNED) burned[k] = 1;
+      // edge width in canvas pixels, so it stays visible once the overlay is scaled to fit
+      const r = Math.max(1, Math.round(Math.max(W, H) / 450));
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const k = y * W + x;
+        if (!burned[k]) continue;
+        let edge = false;
+        for (let d = 1; d <= r && !edge; d++) {
+          edge = (x - d < 0 || !burned[k - d]) || (x + d >= W || !burned[k + d]) ||
+                 (y - d < 0 || !burned[k - d * W]) || (y + d >= H || !burned[k + d * W]);
+        }
+        const c = edge ? BURN_EDGE : BURN_FILL;
+        px[4 * k] = c[0]; px[4 * k + 1] = c[1]; px[4 * k + 2] = c[2]; px[4 * k + 3] = c[3];
+      }
+    }
     ctx.putImageData(im, 0, 0);
     return canvas;
   }
+  const BURN_FILL = [205, 48, 26, 205];
+  const BURN_EDGE = [255, 168, 104, 255];
 
   /**
    * Minimal GeoTIFF writer: single band, uncompressed, one strip, little-endian.
@@ -890,6 +911,6 @@
   global.BurnScan = {
     run, renderLayer, makeLookup, exportGeoTIFF, writeGeoTIFF, mgrsTile, listScenes,
     computeFeatures, predictProba, dnbrColor,
-    C, CLASS_NAMES, CLASS_RGBA, DNBR_STOPS, DEFAULTS, PIXEL_HA, MAX_AREA_KM2,
+    C, CLASS_NAMES, CLASS_RGBA, BURN_FILL, BURN_EDGE, DNBR_STOPS, DEFAULTS, PIXEL_HA, MAX_AREA_KM2,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -6,6 +6,9 @@
   <title>BurnScan</title>
   <meta name="description" content="Map wildfire burn scars from Sentinel-2 imagery with NBR / dNBR.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23161b23'/%3E%3Cpath d='M16 5c1 4.5 6 6.5 6 12a6 6 0 0 1-12 0c0-2.6 1.3-4.4 2.6-5.6.2 2 1.2 3.1 2.4 3.6-.6-3.6.4-7.3 1-10Z' fill='%23ff6b35'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/leaflet.draw.css">
   <link rel="stylesheet" href="style.css">
@@ -20,16 +23,19 @@
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="17" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="i-sat" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="9.5" y="9.5" width="5" height="5" rx="1" transform="rotate(45 12 12)"/><path d="m5.5 5.5 3 3m7 7 3 3M4 9l5-5m6 16 5-5"/></g></symbol>
     <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 10h16M9 3v4m6-4v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   </svg>
 
   <aside id="panel">
     <header class="brand">
       <div class="logo"><svg><use href="#i-flame"/></svg></div>
-      <div>
+      <div class="brand-text">
         <h1>BurnScan</h1>
-        <p>Sentinel-2 burn-scar mapping</p>
+        <p>Sentinel-2 burn mapping</p>
       </div>
+      <span id="modelBadge" class="badge" title=""></span>
     </header>
 
     <div class="scroll">
@@ -54,6 +60,13 @@
         <div class="dates">
           <label class="field">Before fire<input id="before" type="date"></label>
           <label class="field">After fire<input id="after" type="date"></label>
+        </div>
+        <div id="timeline" class="timeline" aria-hidden="true">
+          <div class="track">
+            <span class="win pre"></span><span class="fire"></span><span class="win post"></span>
+          </div>
+          <div class="passes"></div>
+          <div class="tl-labels"><span class="l-pre"></span><span class="l-gap"></span><span class="l-post"></span></div>
         </div>
         <p id="gap" class="info"><svg><use href="#i-cal"/></svg><span>Pick a date on each side of the fire.</span></p>
         <details class="adv">
@@ -84,7 +97,7 @@
       </section>
 
       <section class="card" id="results" hidden>
-        <h2 class="rhead">Results <span id="resMeta" class="meta"></span></h2>
+        <h2 class="rhead"><span class="h2l"><span class="dot live"><svg><use href="#i-check"/></svg></span>Results</span><span id="resMeta" class="meta"></span></h2>
         <div class="kpis">
           <div class="kpi burn">
             <div class="l">Burned</div>
@@ -97,7 +110,9 @@
             <div class="s" id="kObsDetail"></div>
           </div>
         </div>
+        <p id="obsWarn" class="callout" hidden><svg><use href="#i-alert"/></svg><span></span></p>
         <div>
+          <div class="sub">Area breakdown</div>
           <div id="coverBar" class="bar"></div>
           <div id="coverKey" class="key"></div>
         </div>
@@ -123,7 +138,9 @@
   <main id="mapWrap">
     <div id="map"></div>
     <div id="hint" class="hint-chip">Draw an area or choose a known fire to begin</div>
+    <div id="runTitle" class="glass run-title" hidden><span class="pulse"></span><b></b><span class="sep"></span><span class="rt-meta"></span></div>
     <div id="mapPanel" class="glass" hidden>
+      <div class="mp-head"><span>Map layer</span><span id="mpDates" class="mono"></span></div>
       <div class="seg small" role="radiogroup" aria-label="Map layer">
         <label><input type="radio" name="layer" value="burn" checked><span>Burn map</span></label>
         <label><input type="radio" name="layer" value="dnbr"><span>dNBR</span></label>

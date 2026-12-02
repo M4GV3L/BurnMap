@@ -19,6 +19,11 @@
   let model = window.BURNSCAN_MODEL;
   function showModel() {
     $('modelInfo').textContent = `${model.name}: ${model.provenance}`;
+    const starter = /^starter/i.test(model.provenance || '') || /^starter/i.test(model.name || '');
+    const badge = $('modelBadge');
+    badge.textContent = starter ? 'Starter model' : 'Trained model';
+    badge.classList.toggle('trained', !starter);
+    badge.title = model.provenance || model.name;
   }
   showModel();
   $('modelFile').addEventListener('change', async (e) => {
@@ -74,7 +79,8 @@
   $('drawBox').onclick = () => startDraw('box');
   $('drawPoly').onclick = () => startDraw('poly');
   map.on(L.Draw.Event.DRAWSTOP, () => { $('drawBox').classList.remove('active'); $('drawPoly').classList.remove('active'); });
-  map.on(L.Draw.Event.CREATED, (e) => setAoi(e.layer));
+  map.on(L.Draw.Event.CREATED, (e) => { areaName = 'Custom area'; $('preset').value = ''; setAoi(e.layer); });
+  let areaName = 'Custom area';
 
   function setAoi(layer) {
     aoiLayer.clearLayers();
@@ -111,6 +117,7 @@
   $('preset').onchange = (e) => {
     const p = PRESETS[e.target.value];
     if (!p) return;
+    areaName = p.name.split(/ \(| —/)[0];
     const [w, s, ee, n] = p.bbox;
     const rect = L.rectangle([[s, w], [n, ee]]);
     setAoi(rect);
@@ -139,7 +146,48 @@
   /* ---------------------------------------------------------------- dates */
   const today = new Date().toISOString().slice(0, 10);
   $('before').max = today; $('after').max = today;
-  ['before', 'after'].forEach((id) => $(id).addEventListener('input', updateRunState));
+  // passes from the last run stay on the timeline until a date or the window changes
+  let tlPasses = null;
+  ['before', 'after', 'windowDays'].forEach((id) => $(id).addEventListener('input', () => { tlPasses = null; updateRunState(); }));
+
+  /* Timeline: before-window | fire gap | after-window, to scale; dots = passes used */
+  const DAYMS = 864e5;
+  const shortDate = (d) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  function renderTimeline(passes) {
+    if (passes !== undefined) tlPasses = passes;
+    passes = tlPasses;
+    const tl = $('timeline');
+    const b = $('before').value, a = $('after').value;
+    const ok = b && a && b < a;
+    tl.classList.toggle('empty', !ok);
+    const [lp, lg, lq] = ['l-pre', 'l-gap', 'l-post'].map((c) => tl.querySelector('.' + c));
+    tl.querySelector('.passes').innerHTML = '';
+    if (!ok) { lp.textContent = lg.textContent = lq.textContent = ''; return; }
+    const W = Math.max(1, +$('windowDays').value || 20) * DAYMS;
+    const tb = Date.parse(b), ta = Date.parse(a);
+    const t0 = tb - W, t1 = ta + W, span = t1 - t0;
+    // keep the fire gap readable even when it is short relative to the windows
+    const pos = (t) => 100 * (t - t0) / span;
+    const set = (el, from, to) => { el.style.left = pos(from) + '%'; el.style.width = Math.max(1.5, pos(to) - pos(from)) + '%'; };
+    set(tl.querySelector('.win.pre'), t0, tb);
+    set(tl.querySelector('.fire'), tb, ta);
+    set(tl.querySelector('.win.post'), ta, t1);
+    lp.textContent = shortDate(t0);
+    lg.textContent = `${Math.round((ta - tb) / DAYMS)} d`;
+    lq.textContent = shortDate(t1);
+    if (passes) {
+      const box = tl.querySelector('.passes');
+      [...new Set(passes)].forEach((d, i) => {
+        const t = Date.parse(d);
+        if (t < t0 || t > t1) return;
+        const dot = document.createElement('i');
+        dot.style.left = pos(t) + '%'; dot.style.animationDelay = (i * 50) + 'ms';
+        dot.title = `Sentinel-2 pass ${d}`;
+        box.appendChild(dot);
+      });
+    }
+  }
+  renderTimeline();
   function updateRunState() {
     const b = $('before').value, a = $('after').value;
     const datesOk = !!(b && a && b < a);
@@ -154,6 +202,7 @@
         (days > 90 ? ' · long gaps let vegetation change, which can look like burning' : '');
     } else gap.textContent = 'Pick a date on each side of the fire.';
     if (!running) $('run').disabled = !(ring && !tooBig && datesOk);
+    renderTimeline();
   }
 
   /* ------------------------------------------------------------------ run */
@@ -192,7 +241,7 @@
 
   $('run').onclick = async () => {
     logEl.textContent = '';
-    $('results').hidden = true; $('mapPanel').hidden = true;
+    $('results').hidden = true; $('mapPanel').hidden = true; $('runTitle').hidden = true;
     $('progress').hidden = false; $('progress').classList.remove('failed');
     setProgress(0, 0.1);
     if (overlay) { map.removeLayer(overlay); overlay = null; }
@@ -252,7 +301,7 @@
     const L_ = currentLayer();
     const cls = [[C.CLOUD, 'Cloud / shadow'], [C.SMOKE, 'Smoke / haze'], [C.NODATA, 'No usable imagery'], [C.WATER, 'Water'], [C.SNOW, 'Snow']];
     let html = '';
-    if (L_ === 'burn') html += swatch(B.CLASS_RGBA[C.BURNED], 'Burned') + swatch([255, 255, 255, 40], 'Unburned');
+    if (L_ === 'burn') html += swatch(B.BURN_FILL, 'Burned') + swatch(B.BURN_EDGE, 'Burn edge') + swatch([255, 255, 255, 40], 'Unburned');
     if (L_ === 'dnbr') {
       const st = B.DNBR_STOPS, lo = st[0][0], hi = st[st.length - 1][0];
       const grad = st.map(([v, c]) => `rgb(${c}) ${(100 * (v - lo) / (hi - lo)).toFixed(1)}%`).join(',');
@@ -267,7 +316,7 @@
     const s = result.stats;
     $('results').hidden = false; $('mapPanel').hidden = false;
     $('resMeta').textContent = `${result.before} → ${result.after}`;
-    $('kBurned').textContent = fmt(s.burnedHa);
+    countUp($('kBurned'), s.burnedHa);
     $('kAcres').textContent = `${fmt(s.burnedAcres)} acres · ${fmt(s.burnedPctOfJudged, 1)}% of clear area`;
     $('kObscured').textContent = fmt(s.obscuredPct, 1) + '%';
     const parts = [['cloud', s.cloudPct], ['smoke', s.smokePct], ['other', s.nodataPct]].filter(([, v]) => v >= 0.05);
@@ -296,9 +345,36 @@
       : '<div>none — all candidate scenes were obscured</div>';
     $('scenes').innerHTML = `<b>Before</b>${sceneList(result.scenes.pre)}<b>After</b>${sceneList(result.scenes.post)}`;
 
+    const warn = $('obsWarn');
+    warn.hidden = s.obscuredPct < 25;
+    warn.querySelector('span').textContent = `${fmt(s.obscuredPct, 0)}% of the area couldn't be seen clearly on both dates, so burned area is likely undercounted. ` +
+      'A longer search window or a later after-date can help.';
+
+    const passes = [...result.scenes.pre, ...result.scenes.post].map((x) => x.date);
+    renderTimeline(passes);
+    const dfmt = (d) => shortDate(d);
+    const rt = $('runTitle');
+    rt.querySelector('b').textContent = areaName;
+    rt.querySelector('.rt-meta').textContent = `${dfmt(result.before)} → ${dfmt(result.after)} · ${fmt(s.resolution)} m`;
+    rt.hidden = false;
+    $('hint').classList.add('gone');
+    $('mpDates').textContent = `${new Set(passes).size} passes`;
+
     drawOverlay();
     $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
     map.fitBounds(lookup.bounds, { paddingTopLeft: [30, 30], paddingBottomRight: [330, 30] });
+  }
+
+  function countUp(el, target) {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || target < 10) { el.textContent = fmt(target); return; }
+    const t0 = performance.now(), dur = 900;
+    const tick = (now) => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = fmt(target * e);
+      if (k < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   }
 
   function download(blob, name) {
