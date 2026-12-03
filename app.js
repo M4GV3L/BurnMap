@@ -42,19 +42,23 @@
   const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
   }).addTo(map);
-  const dark = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap contributors © CARTO',
-  });
-  const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, attribution: '© OpenStreetMap contributors',
-  });
+  // All basemaps come from Esri's keyless tile services (the same server as the
+  // satellite layer). CARTO now requires an API key, and OpenStreetMap's volunteer
+  // tile servers block apps opened from file:// or localhost without a Referer.
+  // maxNativeZoom: Esri serves these down to the given level; Leaflet upscales beyond.
+  const esri = (path, opts = {}) => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${path}/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 19, ...opts });
+  const dark = L.layerGroup([
+    esri('Canvas/World_Dark_Gray_Base', { maxNativeZoom: 16, attribution: 'Basemap © Esri, HERE, Garmin, © OpenStreetMap contributors' }),
+    esri('Canvas/World_Dark_Gray_Reference', { maxNativeZoom: 16, pane: 'shadowPane' }), // place labels above the base
+  ]);
+  const osm = esri('World_Street_Map', { maxNativeZoom: 17, attribution: 'Basemap © Esri, HERE, Garmin, USGS, © OpenStreetMap contributors' });
   L.control.layers({ Satellite: sat, Dark: dark, Streets: osm }, null, { position: 'topright' }).addTo(map);
   L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
 
   // cursor coordinates
   const coordsEl = $('coords');
   map.on('mousemove', (e) => {
-    const { lat, lng } = e.latlng;
+    const { lat, lng } = e.latlng.wrap(); // keep longitude within ±180° after panning around the globe
     coordsEl.hidden = false;
     coordsEl.textContent = `${Math.abs(lat).toFixed(4)}°${lat < 0 ? 'S' : 'N'}  ${Math.abs(lng).toFixed(4)}°${lng < 0 ? 'W' : 'E'}`;
   });
