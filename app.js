@@ -485,7 +485,8 @@
     if (reduce || target < 10) { el.textContent = fmt(target); return; }
     const t0 = performance.now(), dur = 900;
     const tick = (now) => {
-      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      // rAF timestamps can precede t0 by a frame; clamp so the first frame is never negative
+      const k = Math.min(1, Math.max(0, (now - t0) / dur)), e = 1 - Math.pow(1 - k, 3);
       el.textContent = fmt(target * e);
       if (k < 1) requestAnimationFrame(tick);
     };

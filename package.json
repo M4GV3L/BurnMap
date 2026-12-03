@@ -1,7 +1,7 @@
 {
   "name": "burnscan",
   "version": "1.0.0",
-  "description": "Sentinel-2 burn-scar mapper (vendored deps in vendor/; npm install only to refresh them)",
+  "description": "Sentinel-2 burn-scar mapper (libraries are bundled in lib/; npm install is only needed to refresh them)",
   "scripts": {
     "start": "python3 -m http.server 8000"
   },

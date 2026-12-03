@@ -17,9 +17,13 @@ cd burnscan
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. You can also just double-click `index.html`; everything is vendored locally, so no CDN is needed.
+Then open http://localhost:8000. You can also just double-click `index.html`; all libraries are bundled in `lib/`, so no CDN is needed.
 
 The map opens centred on Indonesia. Pick a preset (for example *Eaton Fire*) and press **Map burned area**. A typical fire takes 10–60 s; a 200,000 km² region takes about 2 minutes.
+
+### Deploy (Vercel, Netlify, GitHub Pages…)
+
+It's a static site: no build step. `vercel.json` tells Vercel to skip install/build and serve the folder as-is; on other hosts, publish the repository root.
 
 ## How it works
 
@@ -88,7 +92,7 @@ python train.py perimeters.geojson --evaluate ../model.json
 index.html, style.css, app.js   UI (Leaflet map, drawing, results)
 engine.js                       pipeline: discovery, masking, compositing, NBR, model, GeoTIFF export
 model.json / model.js           classifier weights (model.js = same data, loadable from file://)
-vendor/                         Leaflet, Leaflet.draw, geotiff.js, proj4, mgrs (licenses in vendor/LICENSES.md)
+lib/                            Leaflet, Leaflet.draw, geotiff.js, proj4, mgrs (licenses in lib/LICENSES.md)
 train/train.py                  model training & evaluation
 ```
 
