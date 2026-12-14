@@ -142,9 +142,25 @@ def process(ft, year, hs):
     return key
 
 
-def status(year):
+MAX_OTHER = 3  # fires from provinces outside build_fires.TARGET_PROVINCES (e.g. Java) per year
+
+
+def is_target(props):
+    from build_fires import TARGET_PROVINCES
+    return props["province"] in TARGET_PROVINCES
+
+
+def status(year, fc=None):
+    """Accepted keys in rank order, honouring the per-year cap on non-target provinces."""
     acc, drops = [], []
+    prov = {f"{year}-{ft['properties']['rank']:03d}": ft["properties"] for ft in (fc or {}).get("features", [])}
+    n_other = 0
     for f in sorted(CACHE.glob(f"{year}-*.npz")):
+        p = prov.get(f.stem)
+        if p is not None and not is_target(p):
+            if n_other >= MAX_OTHER:
+                continue
+            n_other += 1
         acc.append(f.stem)
     for f in sorted(CACHE.glob(f"{year}-*.drop.json")):
         drops.append((f.name.split(".")[0], json.loads(f.read_text())))
@@ -152,7 +168,7 @@ def status(year):
 
 
 def write_fires(year, fc, target):
-    acc, drops = status(year)
+    acc, drops = status(year, fc)
     acc = acc[:target]
     keep = {k: None for k in acc}
     feats = []
@@ -183,13 +199,21 @@ def main():
     CACHE.mkdir(parents=True, exist_ok=True)
     fc = json.loads((LABELS / f"dated_{a.year}.geojson").read_text())
     hs = firms.season(a.year)
+    def other_full():
+        acc = status(a.year, fc)[0]
+        prov = {f"{a.year}-{ft['properties']['rank']:03d}": ft["properties"] for ft in fc["features"]}
+        return sum(not is_target(prov[k]) for k in acc) >= MAX_OTHER
+
     feats = fc["features"]
     i = 0
     with ThreadPoolExecutor(a.workers) as ex:
-        while i < len(feats) and len(status(a.year)[0]) < a.target:
-            need = a.target - len(status(a.year)[0])
-            batch = feats[i:i + max(need, a.workers)]
-            i += len(batch)
+        while i < len(feats) and len(status(a.year, fc)[0]) < a.target:
+            need = a.target - len(status(a.year, fc)[0])
+            skip_other = other_full()
+            batch = [ft for ft in feats[i:i + max(need, a.workers)] if not (skip_other and not is_target(ft["properties"]))]
+            i += max(need, a.workers)
+            if not batch:
+                continue
             for fut in [ex.submit(process, ft, a.year, hs) for ft in batch]:
                 try:
                     fut.result()

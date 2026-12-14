@@ -48,4 +48,6 @@
 - **2026-12-14:** Provinces from Natural Earth admin-1 (public domain, pre-2022 boundaries): "Papua Selatan (approx.)" = Papua south of 6°S; North Kalimantan is inside "Kalimantan Timur".
 - **2026-12-14:** FIRMS hotspots fetched for whole calendar years (not just the season), so an early-year burn can't be dated by late-season hotspots.
 - **2026-12-14:** Fire ranking = round-robin over (province × size class 100–500 / 500–2,000 / 2,000–20,000 ha), highest hotspot density first; extraction walks the ranking until 30 (2019) / 15 (2023) fires pass the 70%-clear check. Cloud/haze drops are recorded per fire in `data/cache/fires/*.drop.json`.
+- **2026-12-14:** At most 3 fires per year from provinces outside the target list (Java, Lampung, Sulawesi…). Without the cap, East Java's clear skies let 7 of the first 19 accepted 2019 fires come from Java. 2019 ranking extended to 400 candidates (first 150 unchanged). 2023 list already had exactly 3.
+- **2026-12-14 (team instruction):** when a step needs the team's input, push everything committed so far to `origin/indonesia-model` first, then ask.
 - **2026-12-14:** Python runner is single-zone: if other-zone scenes touch an AOI that its own zone already covers, Python ignores them (the browser would mosaic them). Parity on the test box is unaffected (no other-zone scene touches it).
