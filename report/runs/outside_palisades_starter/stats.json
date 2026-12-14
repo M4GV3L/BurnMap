@@ -1,0 +1,137 @@
+{
+  "name": "palisades",
+  "before": "2025-01-06",
+  "after": "2025-01-14",
+  "aoi": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          -118.73,
+          34.02
+        ],
+        [
+          -118.73,
+          34.15
+        ],
+        [
+          -118.48,
+          34.15
+        ],
+        [
+          -118.48,
+          34.02
+        ]
+      ]
+    ]
+  },
+  "tiles": [
+    "11SLT"
+  ],
+  "grid": {
+    "epsg": 32611,
+    "x0": 340260.0,
+    "y0": 3780140.0,
+    "w": 1166,
+    "h": 739,
+    "res": 20.0,
+    "aoiPixels": 831588
+  },
+  "stats": {
+    "counts": [
+      0,
+      476990,
+      241933,
+      110068,
+      0,
+      0,
+      2577,
+      20
+    ],
+    "resolution": 20.0,
+    "aoiHa": 33263.520000000004,
+    "burnedHa": 9677.32,
+    "burnedAcres": 23913.178359816,
+    "judgedHa": 28756.920000000002,
+    "waterHa": 103.08,
+    "obscuredHa": 4403.52,
+    "obscuredPct": 13.238286266757097,
+    "cloudPct": 13.235881229647374,
+    "smokePct": 0.0,
+    "nodataPct": 0.002405037109722603,
+    "burnedPctOfJudged": 33.65214355362118,
+    "severityHa": {
+      "high": 3250.76,
+      "mod_high": 3147.84,
+      "mod_low": 1537.1200000000001,
+      "low": 1329.96,
+      "below_0.10": 411.64
+    }
+  },
+  "classes": [
+    "outside",
+    "unburned",
+    "burned",
+    "cloud / shadow",
+    "smoke / haze",
+    "no usable imagery",
+    "water",
+    "snow / ice"
+  ],
+  "scenes": {
+    "pre": [
+      {
+        "id": "S2A_11SLT_20250102_0_L2A",
+        "date": "2025-01-02",
+        "cloud": 3.015763,
+        "pixels": 744284
+      },
+      {
+        "id": "S2A_11SLT_20241223_0_L2A",
+        "date": "2024-12-23",
+        "cloud": 86.175567,
+        "pixels": 8429
+      },
+      {
+        "id": "S2B_11SLT_20241218_0_L2A",
+        "date": "2024-12-18",
+        "cloud": 0.004997,
+        "pixels": 700
+      }
+    ],
+    "post": [
+      {
+        "id": "S2B_11SLT_20250117_0_L2A",
+        "date": "2025-01-17",
+        "cloud": 24.750416,
+        "pixels": 160381
+      },
+      {
+        "id": "S2B_11SLT_20250127_0_L2A",
+        "date": "2025-01-27",
+        "cloud": 40.3045,
+        "pixels": 34312
+      },
+      {
+        "id": "S2C_11SLT_20250201_0_L2A",
+        "date": "2025-02-01",
+        "cloud": 15.756986,
+        "pixels": 532320
+      }
+    ]
+  },
+  "options": {
+    "window_days": 20,
+    "max_scenes": 4,
+    "max_cloud": 95,
+    "aot_threshold": 0.6,
+    "cloud_buffer": 2,
+    "smooth": true,
+    "aot_mode": "nearest"
+  },
+  "model": {
+    "name": "starter-logreg-v1",
+    "provenance": "STARTER model: hand-calibrated so the decision boundary sits near the USGS low-severity dNBR threshold (~0.10, Key & Benson 2006), tightened for healthy post-fire vegetation and helped by the SWIR NBR2 change. It has NOT been fit to labelled data. Run train/train.py on real fire perimeters to replace it."
+  },
+  "runtime_s": 210.9
+}

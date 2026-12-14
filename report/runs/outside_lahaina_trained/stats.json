@@ -1,0 +1,137 @@
+{
+  "name": "lahaina",
+  "before": "2023-08-07",
+  "after": "2023-08-12",
+  "aoi": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          -156.7,
+          20.86
+        ],
+        [
+          -156.7,
+          20.91
+        ],
+        [
+          -156.63,
+          20.91
+        ],
+        [
+          -156.63,
+          20.86
+        ]
+      ]
+    ]
+  },
+  "tiles": [
+    "04QGJ"
+  ],
+  "grid": {
+    "epsg": 32604,
+    "x0": 739220.0,
+    "y0": 2314020.0,
+    "w": 369,
+    "h": 283,
+    "res": 20.0,
+    "aoiPixels": 100869
+  },
+  "stats": {
+    "counts": [
+      0,
+      60194,
+      13983,
+      202,
+      0,
+      0,
+      26490,
+      0
+    ],
+    "resolution": 20.0,
+    "aoiHa": 4034.76,
+    "burnedHa": 559.32,
+    "burnedAcres": 1382.1098114160002,
+    "judgedHa": 2967.08,
+    "waterHa": 1059.6,
+    "obscuredHa": 8.08,
+    "obscuredPct": 0.20025974283476589,
+    "cloudPct": 0.20025974283476589,
+    "smokePct": 0.0,
+    "nodataPct": 0.0,
+    "burnedPctOfJudged": 18.85085673456732,
+    "severityHa": {
+      "high": 3.36,
+      "mod_high": 31.64,
+      "mod_low": 249.44,
+      "low": 233.12,
+      "below_0.10": 41.76
+    }
+  },
+  "classes": [
+    "outside",
+    "unburned",
+    "burned",
+    "cloud / shadow",
+    "smoke / haze",
+    "no usable imagery",
+    "water",
+    "snow / ice"
+  ],
+  "scenes": {
+    "pre": [
+      {
+        "id": "S2A_4QGJ_20230803_0_L2A",
+        "date": "2023-08-03",
+        "cloud": 5.951224,
+        "pixels": 100474
+      },
+      {
+        "id": "S2B_4QGJ_20230729_0_L2A",
+        "date": "2023-07-29",
+        "cloud": 18.124858,
+        "pixels": 341
+      }
+    ],
+    "post": [
+      {
+        "id": "S2A_4QGJ_20230813_0_L2A",
+        "date": "2023-08-13",
+        "cloud": 6.74056,
+        "pixels": 98087
+      },
+      {
+        "id": "S2B_4QGJ_20230818_0_L2A",
+        "date": "2023-08-18",
+        "cloud": 8.564623,
+        "pixels": 2396
+      },
+      {
+        "id": "S2A_4QGJ_20230823_0_L2A",
+        "date": "2023-08-23",
+        "cloud": 11.950042,
+        "pixels": 184
+      },
+      {
+        "id": "S2B_4QGJ_20230828_0_L2A",
+        "date": "2023-08-28",
+        "cloud": 23.830292,
+        "pixels": 24
+      }
+    ]
+  },
+  "options": {
+    "window_days": 20,
+    "max_scenes": 4,
+    "max_cloud": 95,
+    "aot_threshold": 0.6,
+    "cloud_buffer": 2,
+    "smooth": true,
+    "aot_mode": "nearest"
+  },
+  "model": {
+    "name": "idn-logreg-v1",
+    "provenance": "Trained on Indonesian burns: 45 fires from the Gaveau et al. burned-area maps (2019 + 2023, CC BY 4.0), dated with NASA FIRMS VIIRS. Grouped CV (2019) F1 0.82, IoU 0.70; held-out 2023 test F1 0.92, IoU 0.85. Threshold 0.70. Trained 2026-12-14."
+  },
+  "runtime_s": 0.0
+}

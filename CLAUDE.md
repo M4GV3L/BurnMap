@@ -4,7 +4,7 @@ Student project (Mata Kuliah AI, SDG 13). Maps burn scars from Indonesia's 2026 
 
 - **The brief** is `burnmap-claude-code-prompt.md` (untracked, in the repo root). Re-read it when resuming.
 - **Progress, key numbers and decisions** live in `PROGRESS.md`. Keep it current.
-- **Branch:** `indonesia-model`. Commit after each phase. Never push or open a PR without asking.
+- **Branch:** `indonesia-model`. Commit after each phase. Never push or open a PR without asking (exception from the team: when a step needs their input, push the branch first, then ask).
 
 ## Architecture
 
@@ -14,9 +14,13 @@ Student project (Mata Kuliah AI, SDG 13). Maps burn scars from Indonesia's 2026 
 | `engine.js` | Browser pipeline: AOI → MGRS tiles → scene listing from `sentinel-cogs` → clear-sky composite → NBR/NBR2 → features → model → water exclusion → 3×3 majority → stats/exports |
 | `model.json` / `model.js` | Shipped model (`model.js` = `window.BURNSCAN_MODEL = …`, so `file://` works) |
 | `train/pipeline.py` | Python twin of engine.js (discovery, grid, compositing, features, model, majority, stats). 20 m, one UTM zone |
-| `train/train.py` | Training/evaluation; imports `pipeline.py` |
+| `train/train.py` | Training/evaluation (`cv`, `select`, `test`, `final`, `evaluate`, `fixtures`); imports `pipeline.py` |
+| `train/extract.py` | Per-fire feature/label caches (`data/cache/fires/`) |
+| `tools/build_fires.py` | Labelled fire set from the Gaveau maps + FIRMS dating |
+| `tools/validate_points.py`, `compare_modis.py`, `firms_plausibility.py` | Phase 5 validation |
 | `tools/run_aoi.py` | Headless run: AOI + dates + model → classes.tif, dnbr.tif, stats.json, quicklook.png; `--expect-ha` parity check |
-| `models/` | Model archive (`starter-logreg-v1.json` = the original starter) |
+| `models/` | Model archive (`starter-logreg-v1.json` = the original starter; `idn-logreg-v1.json` = shipped) |
+| `tests/` | `node --test tests/*.test.js` (Python↔JS parity fixtures), `node tests/bench.js model.json` |
 | `lib/` | Bundled Leaflet, Leaflet.draw, geotiff.js, proj4, mgrs. No CDN, no build step |
 
 Features (order matters): `dNBR, postNBR, preNBR, dNBR2`. NBR = (B8A−B12)/(B8A+B12), NBR2 = (B11−B12)/(B11+B12), d* = pre − post.
@@ -38,14 +42,24 @@ python -m http.server 8000          # then open http://localhost:8000 (or double
 # Python env (Windows, Python 3.12 venv in .venv)
 py -3.12 -m venv .venv
 .venv/Scripts/python -m pip install -r train/requirements.txt
-.venv/Scripts/python train/train.py perimeters.geojson
 
-# headless run / parity check on the 2026 test box (app: 12,362 ha with the starter model)
+# full retrain (FIRMS_MAP_KEY in .env; hours of Sentinel-2 reads, all resumable)
+tools/get_data.sh                                            # Gaveau maps, reference points, admin-1
+.venv/Scripts/python tools/build_fires.py scan --year 2019   # and --year 2023
+.venv/Scripts/python tools/build_fires.py date --year 2019 --n 400   # 2023: --n 90
+.venv/Scripts/python train/extract.py --year 2019 --target 30 --workers 6   # 2023: --target 15
+.venv/Scripts/python train/train.py cv      # then: select, test (once!), final
+node --test tests/*.test.js                 # parity of model.json in the browser evaluator
+
+# headless run / parity check on the 2026 test box (app: 12,362 ha with the starter model; 4,350 ha trained)
 .venv/Scripts/python tools/run_aoi.py --bbox 114.79 -2.83 114.93 -2.67 --before 2026-07-31 --after 2026-10-01 \
     --model models/starter-logreg-v1.json --out report/runs/testbox_2026_starter --expect-ha 12362
 ```
 
-Gotcha: AOT is 60 m while SCL/B8A/B11/B12 are 20 m. Both pipelines sample coarser bands at the 20 m pixel centre.
+Gotchas:
+- The Gaveau rasters also cover Malaysian Borneo; `province_of` returns "Outside Indonesia" beyond 0.2° of a province.
+- Fire cache keys are `<year>-<rank>`: never rerun `build_fires.py date` without deleting `data/cache/fires/` (ranks would shift); use `relabel` for province fixes.
+- AOT is 60 m while SCL/B8A/B11/B12 are 20 m. Both pipelines sample coarser bands at the 20 m pixel centre.
 
 Node (v25 here) is used only for tests (`node --test`), with no npm dependencies.
 
