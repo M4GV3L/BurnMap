@@ -145,6 +145,11 @@ def process(ft, year, hs):
 MAX_OTHER = 3  # fires from provinces outside build_fires.TARGET_PROVINCES (e.g. Java) per year
 
 
+def outside(props):
+    from build_fires import OUTSIDE
+    return props["province"] == OUTSIDE
+
+
 def is_target(props):
     from build_fires import TARGET_PROVINCES
     return props["province"] in TARGET_PROVINCES
@@ -157,6 +162,8 @@ def status(year, fc=None):
     n_other = 0
     for f in sorted(CACHE.glob(f"{year}-*.npz")):
         p = prov.get(f.stem)
+        if p is not None and outside(p):
+            continue
         if p is not None and not is_target(p):
             if n_other >= MAX_OTHER:
                 continue
@@ -210,7 +217,8 @@ def main():
         while i < len(feats) and len(status(a.year, fc)[0]) < a.target:
             need = a.target - len(status(a.year, fc)[0])
             skip_other = other_full()
-            batch = [ft for ft in feats[i:i + max(need, a.workers)] if not (skip_other and not is_target(ft["properties"]))]
+            batch = [ft for ft in feats[i:i + max(need, a.workers)] 
+                     if not outside(ft["properties"]) and not (skip_other and not is_target(ft["properties"]))]
             i += max(need, a.workers)
             if not batch:
                 continue

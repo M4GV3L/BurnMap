@@ -65,6 +65,10 @@ def provinces():
     return geoms, names
 
 
+OUTSIDE = "Outside Indonesia"
+NEAREST_MAX_DEG = 0.2
+
+
 def province_of(pt, tree, geoms, names):
     for i in tree.query(pt):
         if geoms[i].contains(pt):
@@ -72,9 +76,10 @@ def province_of(pt, tree, geoms, names):
             if n == "Papua" and pt.y < -6.0:
                 return "Papua Selatan (approx.)"
             return n
-    # nearest province for coastal points just outside the generalised outline
+    # nearest province for coastal points just outside the generalised outline; the Gaveau rasters also
+    # cover Malaysian Borneo (Sarawak/Sabah), which must not be pulled into Kalimantan
     i = tree.nearest(pt)
-    return names[i]
+    return names[i] if geoms[i].distance(pt) <= NEAREST_MAX_DEG else OUTSIDE
 
 
 def scan(year):
@@ -147,9 +152,12 @@ def date(year, per_year):
     days = np.array([(d - dt.date(year, 1, 1)).days for d in hs.acq_date])
     from shapely import points
     ptree = STRtree(points(pts))
-    kept, why = [], dict(no_hotspot=0, span_gt_45d=0)
+    kept, why = [], dict(outside_indonesia=0, no_hotspot=0, span_gt_45d=0)
     for ft in fc["features"]:
         p = ft["properties"]
+        if p["province"] == OUTSIDE:
+            why["outside_indonesia"] += 1
+            continue
         g = shape(ft["geometry"])
         dlat = 375 / 110_574
         dlon = 375 / (111_320 * math.cos(math.radians(p["lat"])))
@@ -195,6 +203,29 @@ def date(year, per_year):
     log(f"{year}: {len(ranked)} ranked candidates -> {out}")
 
 
+def relabel(year):
+    """Recompute provinces in candidates_/dated_<year>.geojson in place, keeping ranks (cache keys use them)."""
+    from shapely.geometry import Point
+    geoms, names = provinces()
+    tree = STRtree(geoms)
+    for stem in (f"candidates_{year}", f"dated_{year}"):
+        path = LABELS / f"{stem}.geojson"
+        if not path.exists():
+            continue
+        fc = json.loads(path.read_text())
+        changed = []
+        for ft in fc["features"]:
+            p = ft["properties"]
+            new = province_of(Point(p["lon"], p["lat"]), tree, geoms, names)
+            if new != p["province"]:
+                changed.append((p.get("rank"), p["province"], new))
+                p["province"] = new
+                if "rank" in p:
+                    p["name"] = f"{year}-{p['rank']:03d} {new} {p['area_ha']:,.0f} ha"
+        path.write_text(json.dumps(fc))
+        log(f"{stem}: {len(changed)} relabelled {changed[:10]}")
+
+
 def shapely_scale_buffer(g, dlon, dlat):
     """Buffer a lon/lat geometry by ~dlon x dlat degrees (an ellipse in degree space)."""
     from shapely import affinity
@@ -204,12 +235,14 @@ def shapely_scale_buffer(g, dlon, dlat):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["scan", "date"])
+    ap.add_argument("cmd", choices=["scan", "date", "relabel"])
     ap.add_argument("--year", type=int, required=True)
     ap.add_argument("--n", type=int, default=120, help="date: how many ranked candidates to keep")
     a = ap.parse_args()
     if a.cmd == "scan":
         scan(a.year)
+    elif a.cmd == "relabel":
+        relabel(a.year)
     else:
         date(a.year, a.n)
 

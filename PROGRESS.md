@@ -9,10 +9,13 @@
   - **Parity: PASS, exact.** Python 12,362 ha vs app 12,362 ha (+0.00%); area, water and all five severity classes identical. Output: `report/runs/testbox_2026_starter/stats.json`.
   - **Bug found and fixed in both pipelines:** AOT is a 60 m band, but engine.js (and the old train.py) read it with 20 m pixel coordinates, so the smoke mask looked at the wrong place (≈3× farther from the tile corner; zeros past the band's edge). Now sampled nearest-neighbour at the 20 m pixel centre in `readBand` (engine.js) and `read_band` (pipeline.py). On the test box no pixel exceeds AOT 0.6 under either read (`report/runs/testbox_2026_starter_legacy_aot/` = old read), so the app's 12,362 ha is unaffected.
 
+- **Phase 2 (labelled fires):** 30 fires for 2019 (CV/selection, 17.8k ha) and 15 for 2023 (one-shot test, 13.6k ha), each ≥70% clear in the pre composite and FIRMS-dated. List: `report/fires_summary.csv`; map: `report/fires_overview.png` (`tools/fires_report.py`). Per-fire features cached in `data/cache/fires/`.
+  - 2019: Kalimantan Selatan 8, Kalimantan Tengah 5, Kalimantan Barat 5, Riau 4, Jambi 3, Jawa Timur 3, Kalimantan Timur 1, Sumatera Selatan 1. Cloud/haze drops: 164; pipeline errors: 2.
+  - 2023: Kalimantan Tengah 3, Kalimantan Selatan 3, Kalimantan Barat 2, one each in Kalimantan Timur, Sumatera Selatan, Riau, Papua Selatan, Sulawesi Tengah, Jawa Timur, Lampung. Cloud/haze drops: 10.
+
 ## Next
 
 - Open check: confirm the engine.js AOT fix in the browser on an AOI that actually has smoke (compare with `tools/run_aoi.py`); and the team can reload the app and rerun the test box (expect 12,362 ha again).
-- Phase 2 (in progress): extraction of ranked fires running (`train/extract.py`, logs `data/extract_<year>.log`).
 - Phase 3: `train/train.py cv` → `select` → `test` (once) → `final`.
 
 ## Phase 2 data facts
@@ -31,6 +34,8 @@
 
 - **AOT read (fixed, Phase 1)**: see above.
 - **Zone-edge tile gap (fixed in engine.js and pipeline.py)**: the archive has no tiles for some partial MGRS columns at UTM zone edges (e.g. zone 50 has no "J" column), so AOIs in 114.0–114.3°E found no scenes ("No Sentinel-2 scenes…") in both pipelines. Now, within 1° of a zone edge, the neighbour zone's tile at the same latitude is also a candidate. engine.js reprojects it as before; Python uses one zone per AOI (`pick_zone`).
+
+- **Malaysian fires labelled as Kalimantan (fixed, Phase 2)**: the Gaveau rasters also cover Sarawak/Sabah, and `province_of` fell back to the *nearest* Indonesian province with no distance limit, so 31 candidates in Malaysia (2019) were labelled "Kalimantan Timur/Barat". One (2019-007, Sarawak, April 2019) had been accepted. Now the fallback only applies within 0.2° (coastal points outside the generalised outline); anything farther is "Outside Indonesia" and skipped. `build_fires.py relabel` fixed the files in place, keeping ranks (cache keys use them). 2023 had none in its ranked list.
 
 ## Key numbers
 
