@@ -6,3 +6,19 @@ __pycache__/
 *.npz
 *.tif
 .DS_Store
+
+# secrets
+.env
+.env.*
+
+# raw downloads, caches, large rasters (results under report/ are committed)
+data/
+*.zip
+*.npz
+*.tif
+*.tiff
+*.nc
+*.hdf
+*.gpkg
+*.log
+.venv*/

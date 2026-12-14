@@ -5,3 +5,9 @@ pyproj
 shapely>=2.0
 scikit-learn
 mgrs
+xgboost
+pandas
+matplotlib
+pystac-client
+planetary-computer
+requests
