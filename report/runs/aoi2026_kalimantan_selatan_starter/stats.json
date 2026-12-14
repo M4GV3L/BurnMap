@@ -1,0 +1,162 @@
+{
+  "name": "Kalimantan Selatan 2026 hotspot cluster",
+  "before": "2026-07-23",
+  "after": "2026-10-24",
+  "aoi": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          114.95,
+          -3.25
+        ],
+        [
+          114.95,
+          -2.85
+        ],
+        [
+          115.35,
+          -2.85
+        ],
+        [
+          115.35,
+          -3.25
+        ]
+      ]
+    ]
+  },
+  "tiles": [
+    "50MKB",
+    "50MLB"
+  ],
+  "grid": {
+    "epsg": 32750,
+    "x0": 272100.0,
+    "y0": 9684860.0,
+    "w": 2229,
+    "h": 2216,
+    "res": 20.0,
+    "aoiPixels": 4918063
+  },
+  "stats": {
+    "counts": [
+      0,
+      856035,
+      503797,
+      3149055,
+      407892,
+      0,
+      1284,
+      0
+    ],
+    "resolution": 20.0,
+    "aoiHa": 196722.52000000002,
+    "burnedHa": 20151.88,
+    "burnedAcres": 49796.379651144,
+    "judgedHa": 54393.28,
+    "waterHa": 51.36,
+    "obscuredHa": 142277.88,
+    "obscuredPct": 72.32414468867113,
+    "cloudPct": 64.0303916399607,
+    "smokePct": 8.293753048710437,
+    "nodataPct": 0.0,
+    "burnedPctOfJudged": 37.048473634978436,
+    "severityHa": {
+      "high": 288.44,
+      "mod_high": 2413.2000000000003,
+      "mod_low": 4921.400000000001,
+      "low": 11326.56,
+      "below_0.10": 1202.28
+    }
+  },
+  "classes": [
+    "outside",
+    "unburned",
+    "burned",
+    "cloud / shadow",
+    "smoke / haze",
+    "no usable imagery",
+    "water",
+    "snow / ice"
+  ],
+  "scenes": {
+    "pre": [
+      {
+        "id": "S2B_50MKB_20260723_0_L2A",
+        "date": "2026-07-23",
+        "cloud": 37.716138,
+        "pixels": 1033542
+      },
+      {
+        "id": "S2B_50MLB_20260723_0_L2A",
+        "date": "2026-07-23",
+        "cloud": 54.72734,
+        "pixels": 458961
+      },
+      {
+        "id": "S2C_50MKB_20260718_0_L2A",
+        "date": "2026-07-18",
+        "cloud": 2.360589,
+        "pixels": 3006831
+      },
+      {
+        "id": "S2C_50MLB_20260718_0_L2A",
+        "date": "2026-07-18",
+        "cloud": 27.936664,
+        "pixels": 345656
+      },
+      {
+        "id": "S2B_50MKB_20260713_0_L2A",
+        "date": "2026-07-13",
+        "cloud": 2.022293,
+        "pixels": 57432
+      },
+      {
+        "id": "S2B_50MLB_20260713_0_L2A",
+        "date": "2026-07-13",
+        "cloud": 22.970311,
+        "pixels": 12349
+      }
+    ],
+    "post": [
+      {
+        "id": "S2C_50MLB_20261026_0_L2A",
+        "date": "2026-10-26",
+        "cloud": 86.250991,
+        "pixels": 1171
+      },
+      {
+        "id": "S2C_50MKB_20261105_0_L2A",
+        "date": "2026-11-05",
+        "cloud": 71.236211,
+        "pixels": 386732
+      },
+      {
+        "id": "S2B_50MKB_20261110_0_L2A",
+        "date": "2026-11-10",
+        "cloud": 77.110416,
+        "pixels": 651793
+      },
+      {
+        "id": "S2B_50MLB_20261110_0_L2A",
+        "date": "2026-11-10",
+        "cloud": 85.407895,
+        "pixels": 321634
+      }
+    ]
+  },
+  "options": {
+    "window_days": 20,
+    "max_scenes": 4,
+    "max_cloud": 95,
+    "aot_threshold": 0.6,
+    "cloud_buffer": 2,
+    "smooth": true,
+    "aot_mode": "nearest"
+  },
+  "model": {
+    "name": "starter-logreg-v1",
+    "provenance": "STARTER model: hand-calibrated so the decision boundary sits near the USGS low-severity dNBR threshold (~0.10, Key & Benson 2006), tightened for healthy post-fire vegetation and helped by the SWIR NBR2 change. It has NOT been fit to labelled data. Run train/train.py on real fire perimeters to replace it."
+  },
+  "runtime_s": 269.8
+}

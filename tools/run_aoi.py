@@ -98,6 +98,31 @@ def write_tif(path, arr, g, nodata):
         ds.write(arr, 1)
 
 
+KEYS = ("nbr", "nbr2", "scl", "filled", "reason")
+
+
+def load_or_prepare(ring, a, o):
+    """Composites are model-independent: cache them (--cache) so other models rerun instantly."""
+    if a.cache and Path(a.cache).exists():
+        z = np.load(a.cache, allow_pickle=False)
+        x0, y0, w, h, epsg, res, area = z["grid"]
+        g = P.Grid(x0, y0, int(w), int(h), int(epsg), z["aoi"], int(z["aoi"].sum()), float(area), res)
+        meta = json.loads(str(z["meta"]))
+        P.log(f"loaded composites from {a.cache}")
+        return dict(grid=g, pre={k: z[f"pre_{k}"] for k in KEYS} | dict(used=meta["pre_used"]),
+                    post={k: z[f"post_{k}"] for k in KEYS} | dict(used=meta["post_used"]),
+                    tiles=meta["tiles"], options={**P.DEFAULTS, **o})
+    r = P.prepare(ring, a.before, a.after, o)
+    if a.cache:
+        g = r["grid"]
+        Path(a.cache).parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(a.cache, grid=np.array([g.x0, g.y0, g.w, g.h, g.epsg, g.res, g.area_km2]), aoi=g.aoi,
+                            meta=np.array(json.dumps(dict(pre_used=r["pre"]["used"], post_used=r["post"]["used"],
+                                                          tiles=r["tiles"], before=a.before, after=a.after))),
+                            **{f"pre_{k}": r["pre"][k] for k in KEYS}, **{f"post_{k}": r["post"][k] for k in KEYS})
+    return r
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     src = ap.add_mutually_exclusive_group(required=True)
@@ -113,6 +138,7 @@ def main():
     ap.add_argument("--max-scenes", type=int, default=P.DEFAULTS["max_scenes"])
     ap.add_argument("--aot-mode", choices=["nearest", "legacy"], default="nearest",
                     help="legacy = reproduce the pre-fix browser AOT read (diagnostics only)")
+    ap.add_argument("--cache", help="npz for the composites (reused if present; must match AOI and dates)")
     ap.add_argument("--expect-ha", type=float, help="parity check: expected burned ha")
     ap.add_argument("--tol", type=float, default=0.03, help="relative tolerance for --expect-ha")
     a = ap.parse_args()
@@ -123,7 +149,9 @@ def main():
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    r = P.run(ring, a.before, a.after, model, o)
+    r = load_or_prepare(ring, a, o)
+    cls, dnbr = P.classify(r["grid"], r["pre"], r["post"], model, o["smooth"])
+    r.update(cls=cls, dnbr=dnbr, stats=P.summarize(r["grid"], cls, dnbr))
     g, st = r["grid"], r["stats"]
     name = a.name or out.name
     summary = dict(

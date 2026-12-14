@@ -1,0 +1,25 @@
+{
+ "run": "testbox_2026_starter",
+ "before": "2026-07-31",
+ "after": "2026-10-01",
+ "modis_months_found": [
+  "2026-07",
+  "2026-08",
+  "2026-09",
+  "2026-10"
+ ],
+ "modis_months_missing": [],
+ "cells_compared": 1276,
+ "cell_ha": 21.465867329647757,
+ "ours_burned_ha_20m": 12362.2,
+ "ours_burned_cells_ha": 10861.728868801765,
+ "modis_burned_cells_ha": 2060.723263646185,
+ "tp": 94,
+ "fp": 412,
+ "fn": 2,
+ "tn": 768,
+ "agreement": 0.6755485893416928,
+ "iou_burned": 0.18503937007874016,
+ "ours_share_of_modis_burned": 0.9791666666666666,
+ "modis_share_of_ours_burned": 0.1857707509881423
+}

@@ -23,6 +23,10 @@
 - **FIRMS downloads**: Indonesia bbox, whole calendar year, SNPP + NOAA-20 SP: 943,365 detections (2019), 541,601 (2023). Cached in `data/firms/`.
 - **Candidates** (`tools/build_fires.py scan`): 3,183 (2019), 2,345 (2023) value==1 patches of 100–20,000 ha with AOI ≤ 30×30 km in one UTM zone. **Dated**: 1,156 (2019; dropped 24 no hotspot, 2,003 span > 45 d), 877 (2023; 24 / 1,444).
 
+- **MODIS MCD64A1 v6.1** (Planetary Computer `modis-64A1-061`, checked 2026-12-14): items exist through **2026-10** (so 2026 *is* covered, contrary to the brief's expectation), 463 m sinusoidal, assets `Burn_Date`, `First_Day`, `Last_Day`, `QA`. Collection-level signing returns 404 but item signing works. **September 2023 is missing for all of Indonesia** (no items), which limits the 2023 comparison.
+- **FIRMS `BA_VIIRS`** returns the active-fire CSV header with no rows for a test query; not used.
+- **Reference points used**: 345 of 353 YES (8 have no 2019 hotspot within 1 km) + random 300 of 945 NO (seed 0).
+
 ## Bugs found
 
 - **AOT read (fixed, Phase 1)**: see above.

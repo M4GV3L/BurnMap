@@ -83,6 +83,15 @@ def fetch(url: str) -> bytes:
     raise last
 
 
+import functools
+
+
+@functools.lru_cache(maxsize=50_000)
+def fetch_cached(url: str) -> bytes:
+    """Bucket listings and scene JSON don't change within a run; many small AOIs share them."""
+    return fetch(url)
+
+
 def utm_epsg_of(lon, lat):
     zone = min(60, math.floor((lon + 180) / 6) + 1)
     return (32700 if lat < 0 else 32600) + zone
@@ -197,7 +206,7 @@ def list_scenes(tile, start: dt.date, end: dt.date) -> list[Scene]:
     best = {}
     for y, m in months:
         p = f"{PREFIX}/{tile['zone']}/{tile['band']}/{tile['sq']}/{y}/{m}/"
-        xml = fetch(f"{BUCKET}/?list-type=2&delimiter=/&prefix={p}").decode()
+        xml = fetch_cached(f"{BUCKET}/?list-type=2&delimiter=/&prefix={p}").decode()
         for pref in re.findall(r"<Prefix>([^<]+)</Prefix>", xml):
             mm = SCENE_RE.search(pref)
             if not mm:
@@ -211,9 +220,12 @@ def list_scenes(tile, start: dt.date, end: dt.date) -> list[Scene]:
         pref, _, date = v
         sid = pref.rstrip("/").split("/")[-1]
         try:
-            j = json.loads(fetch(f"{BUCKET}/{pref}{sid}.json"))
+            j = json.loads(fetch_cached(f"{BUCKET}/{pref}{sid}.json"))
+            return _parse_item(j, date)
         except Exception:
-            return None  # a broken item shouldn't sink the whole run
+            return None  # a broken item shouldn't sink the whole run (engine.js does the same)
+
+    def _parse_item(j, date):
         p = j["properties"]
 
         def band(k):
@@ -564,15 +576,43 @@ def feature_matrix(pre, post, names=FEATURES):
 
 
 def predict_proba(model, X):
-    """P(burned) for rows of X (columns = model['features']). Mirrors engine.js predictProba."""
+    """P(burned) for rows of X (columns = model['features']), all model types; mirrors engine.js predictProba."""
     t = model.get("type", "logistic_regression")
-    if t != "logistic_regression":
-        raise ValueError(f"unsupported model type {t!r}")
     X = np.asarray(X, np.float64)
-    z = np.full(X.shape[0], float(model["intercept"]))
-    for i in range(X.shape[1]):  # same accumulation order as the JS loop
-        z = z + model["coef"][i] * ((X[:, i] - model["mean"][i]) / model["std"][i])
-    return 1 / (1 + np.exp(-z))
+    if t == "logistic_regression":
+        z = np.full(X.shape[0], float(model["intercept"]))
+        for i in range(X.shape[1]):  # same accumulation order as the JS loop
+            z = z + model["coef"][i] * ((X[:, i] - model["mean"][i]) / model["std"][i])
+        return 1 / (1 + np.exp(-z))
+    s = tree_sum(model, X)
+    if t == "random_forest":
+        return s / len(model["trees"])
+    if t == "gradient_boosted_trees":
+        return 1 / (1 + np.exp(-(s + model["base_margin"])))
+    raise ValueError(f"unsupported model type {t!r}")
+
+
+def tree_sum(m, X):
+    """Sum of leaf values over the trees, comparing float32 features (<= for 'le', < with float32
+    thresholds for 'lt'), exactly as engine.js does."""
+    X32 = np.asarray(X, np.float32)
+    out = np.zeros(X32.shape[0])
+    for t in m["trees"]:
+        feat, thr = np.array(t["feature"]), np.array(t["threshold"], np.float64)
+        if m.get("op", "le") == "lt":
+            thr = thr.astype(np.float32)
+        left, right, val = np.array(t["left"]), np.array(t["right"]), np.array(t["value"])
+        node = np.zeros(X32.shape[0], int)
+        active = feat[node] >= 0
+        while active.any():
+            rows = np.flatnonzero(active)
+            n = node[rows]
+            x = X32[rows, feat[n]]
+            go_left = (x < thr[n]) if m.get("op", "le") == "lt" else (x <= thr[n])
+            node[rows] = np.where(go_left, left[n], right[n])
+            active = feat[node] >= 0
+        out += val[node]
+    return out
 
 
 def majority(cls):

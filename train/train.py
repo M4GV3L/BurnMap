@@ -221,37 +221,12 @@ class Boost:
         return m
 
 
-def tree_sum(m, X):
-    """Python reference evaluator for exported tree models (same comparison rules as engine.js)."""
-    X32 = np.asarray(X, np.float32)
-    out = np.zeros(X32.shape[0])
-    for t in m["trees"]:
-        feat, thr = np.array(t["feature"]), np.array(t["threshold"])
-        if m["op"] == "lt":
-            thr = thr.astype(np.float32)
-        left, right, val = np.array(t["left"]), np.array(t["right"]), np.array(t["value"])
-        node = np.zeros(X32.shape[0], int)
-        active = feat[node] >= 0
-        while active.any():
-            rows = np.flatnonzero(active)
-            n = node[rows]
-            x = X32[rows, feat[n]]
-            go_left = (x < thr[n]) if m["op"] == "lt" else (x <= thr[n])
-            node[rows] = np.where(go_left, left[n], right[n])
-            active = feat[node] >= 0
-        out += val[node]
-    return out
+tree_sum = P.tree_sum
 
 
 def model_proba(m, X):
-    """P(burned) from a model JSON (all types)."""
-    t = m.get("type", "logistic_regression")
-    if t == "logistic_regression":
-        return P.predict_proba(m, X)
-    s = tree_sum(m, X)
-    if t == "random_forest":
-        return s / len(m["trees"])
-    return 1 / (1 + np.exp(-(s + m["base_margin"])))
+    """P(burned) from a model JSON (all types); the shared evaluator in pipeline.py."""
+    return P.predict_proba(m, X)
 
 
 # ---- scoring ------------------------------------------------------------------------

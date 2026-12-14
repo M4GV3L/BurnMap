@@ -1,0 +1,149 @@
+{
+  "name": "Sumatera Selatan 2026 hotspot cluster",
+  "before": "2026-09-11",
+  "after": "2026-10-27",
+  "aoi": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          105.05,
+          -3.55
+        ],
+        [
+          105.05,
+          -3.15
+        ],
+        [
+          105.45,
+          -3.15
+        ],
+        [
+          105.45,
+          -3.55
+        ]
+      ]
+    ]
+  },
+  "tiles": [
+    "48MWB"
+  ],
+  "grid": {
+    "epsg": 32748,
+    "x0": 505540.0,
+    "y0": 9651840.0,
+    "w": 2223,
+    "h": 2212,
+    "res": 20.0,
+    "aoiPixels": 4910633
+  },
+  "stats": {
+    "counts": [
+      0,
+      1010396,
+      594648,
+      3298305,
+      0,
+      0,
+      7284,
+      0
+    ],
+    "resolution": 20.0,
+    "aoiHa": 196425.32,
+    "burnedHa": 23785.920000000002,
+    "burnedAcres": 58776.288002496,
+    "judgedHa": 64201.76,
+    "waterHa": 291.36,
+    "obscuredHa": 131932.2,
+    "obscuredPct": 67.16659542669957,
+    "cloudPct": 67.16659542669957,
+    "smokePct": 0.0,
+    "nodataPct": 0.0,
+    "burnedPctOfJudged": 37.048703960763696,
+    "severityHa": {
+      "high": 3096.0,
+      "mod_high": 5525.88,
+      "mod_low": 4400.96,
+      "low": 9818.16,
+      "below_0.10": 944.9200000000001
+    }
+  },
+  "classes": [
+    "outside",
+    "unburned",
+    "burned",
+    "cloud / shadow",
+    "smoke / haze",
+    "no usable imagery",
+    "water",
+    "snow / ice"
+  ],
+  "scenes": {
+    "pre": [
+      {
+        "id": "S2A_48MWB_20260910_1_L2A",
+        "date": "2026-09-10",
+        "cloud": 46.554205,
+        "pixels": 1710272
+      },
+      {
+        "id": "S2C_48MWB_20260908_0_L2A",
+        "date": "2026-09-08",
+        "cloud": 32.738343,
+        "pixels": 1559163
+      },
+      {
+        "id": "S2B_48MWB_20260903_0_L2A",
+        "date": "2026-09-03",
+        "cloud": 45.410031,
+        "pixels": 588008
+      },
+      {
+        "id": "S2C_48MWB_20260829_1_L2A",
+        "date": "2026-08-29",
+        "cloud": 57.593703,
+        "pixels": 96823
+      }
+    ],
+    "post": [
+      {
+        "id": "S2B_48MWB_20261102_0_L2A",
+        "date": "2026-11-02",
+        "cloud": 71.459508,
+        "pixels": 1023400
+      },
+      {
+        "id": "S2C_48MWB_20261107_0_L2A",
+        "date": "2026-11-07",
+        "cloud": 70.241392,
+        "pixels": 625765
+      },
+      {
+        "id": "S2A_48MWB_20261109_1_L2A",
+        "date": "2026-11-09",
+        "cloud": 57.465941,
+        "pixels": 334637
+      },
+      {
+        "id": "S2B_48MWB_20261112_0_L2A",
+        "date": "2026-11-12",
+        "cloud": 92.641336,
+        "pixels": 54346
+      }
+    ]
+  },
+  "options": {
+    "window_days": 20,
+    "max_scenes": 4,
+    "max_cloud": 95,
+    "aot_threshold": 0.6,
+    "cloud_buffer": 2,
+    "smooth": true,
+    "aot_mode": "nearest"
+  },
+  "model": {
+    "name": "starter-logreg-v1",
+    "provenance": "STARTER model: hand-calibrated so the decision boundary sits near the USGS low-severity dNBR threshold (~0.10, Key & Benson 2006), tightened for healthy post-fire vegetation and helped by the SWIR NBR2 change. It has NOT been fit to labelled data. Run train/train.py on real fire perimeters to replace it."
+  },
+  "runtime_s": 641.9
+}
