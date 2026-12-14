@@ -13,7 +13,10 @@ Student project (Mata Kuliah AI, SDG 13). Maps burn scars from Indonesia's 2026 
 | `index.html`, `style.css`, `app.js` | Static Leaflet UI: presets, drawing, model loader, results, exports |
 | `engine.js` | Browser pipeline: AOI → MGRS tiles → scene listing from `sentinel-cogs` → clear-sky composite → NBR/NBR2 → features → model → water exclusion → 3×3 majority → stats/exports |
 | `model.json` / `model.js` | Shipped model (`model.js` = `window.BURNSCAN_MODEL = …`, so `file://` works) |
-| `train/train.py` | Python version of the same pipeline (rasterio) + training/evaluation |
+| `train/pipeline.py` | Python twin of engine.js (discovery, grid, compositing, features, model, majority, stats). 20 m, one UTM zone |
+| `train/train.py` | Training/evaluation; imports `pipeline.py` |
+| `tools/run_aoi.py` | Headless run: AOI + dates + model → classes.tif, dnbr.tif, stats.json, quicklook.png; `--expect-ha` parity check |
+| `models/` | Model archive (`starter-logreg-v1.json` = the original starter) |
 | `lib/` | Bundled Leaflet, Leaflet.draw, geotiff.js, proj4, mgrs. No CDN, no build step |
 
 Features (order matters): `dNBR, postNBR, preNBR, dNBR2`. NBR = (B8A−B12)/(B8A+B12), NBR2 = (B11−B12)/(B11+B12), d* = pre − post.
@@ -36,7 +39,13 @@ python -m http.server 8000          # then open http://localhost:8000 (or double
 py -3.12 -m venv .venv
 .venv/Scripts/python -m pip install -r train/requirements.txt
 .venv/Scripts/python train/train.py perimeters.geojson
+
+# headless run / parity check on the 2026 test box (app: 12,362 ha with the starter model)
+.venv/Scripts/python tools/run_aoi.py --bbox 114.79 -2.83 114.93 -2.67 --before 2026-07-31 --after 2026-10-01 \
+    --model models/starter-logreg-v1.json --out report/runs/testbox_2026_starter --expect-ha 12362
 ```
+
+Gotcha: AOT is 60 m while SCL/B8A/B11/B12 are 20 m. Both pipelines sample coarser bands at the 20 m pixel centre.
 
 Node (v25 here) is used only for tests (`node --test`), with no npm dependencies.
 

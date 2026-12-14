@@ -336,14 +336,37 @@
     return patch;
   }
 
-  // Read one band of a scene over its patch -> typed array of cw*rh (0 = nodata)
+  // Read one band of a scene over its patch -> typed array of cw*rh (0 = nodata).
+  // patch.win is in SCL pixels. Coarser bands (AOT is 60 m, SCL 20 m) are sampled
+  // nearest-neighbour at the SCL pixel centre; all bands of a tile share its origin.
+  // Keep in sync with read_band in train/pipeline.py.
   async function readBand(scene, key, grid, patch, ArrayType, signal) {
     const L = await openLevel(scene.bands[key].href, grid.level);
-    const [data] = await L.img.readRasters({ window: patch.win, signal });
-    if (patch.mode === 'shift') return data instanceof ArrayType ? data : ArrayType.from(data);
+    const S = key === 'scl' ? L : await openLevel(scene.bands.scl.href, grid.level);
+    const ratio = L.res / S.res;
+    if (Math.abs(ratio - 1) < 1e-9) {
+      const [data] = await L.img.readRasters({ window: patch.win, signal });
+      if (patch.mode === 'shift') return data instanceof ArrayType ? data : ArrayType.from(data);
+      const out = new ArrayType(patch.cw * patch.rh);
+      const m = patch.map;
+      for (let k = 0; k < m.length; k++) if (m[k] >= 0) out[k] = data[m[k]];
+      return out;
+    }
+    const [wx0, wy0, wx1, wy1] = patch.win, ww = wx1 - wx0, wh = wy1 - wy0;
+    const bx0 = Math.floor((wx0 + 0.5) / ratio), by0 = Math.floor((wy0 + 0.5) / ratio);
+    const bx1 = Math.floor((wx1 - 0.5) / ratio) + 1, by1 = Math.floor((wy1 - 0.5) / ratio) + 1;
+    const [data] = await L.img.readRasters({ window: [bx0, by0, bx1, by1], signal });
+    const bw = bx1 - bx0;
+    const col = new Int32Array(ww), row = new Int32Array(wh);
+    for (let x = 0; x < ww; x++) col[x] = Math.floor((wx0 + x + 0.5) / ratio) - bx0;
+    for (let y = 0; y < wh; y++) row[y] = Math.floor((wy0 + y + 0.5) / ratio) - by0;
     const out = new ArrayType(patch.cw * patch.rh);
-    const m = patch.map;
-    for (let k = 0; k < m.length; k++) if (m[k] >= 0) out[k] = data[m[k]];
+    if (patch.mode === 'shift') {
+      for (let y = 0; y < wh; y++) for (let x = 0; x < ww; x++) out[y * ww + x] = data[row[y] * bw + col[x]];
+    } else {
+      const m = patch.map;
+      for (let k = 0; k < m.length; k++) if (m[k] >= 0) out[k] = data[row[(m[k] / ww) | 0] * bw + col[m[k] % ww]];
+    }
     return out;
   }
 
