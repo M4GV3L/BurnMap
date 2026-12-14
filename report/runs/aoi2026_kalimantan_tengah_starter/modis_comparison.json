@@ -1,0 +1,25 @@
+{
+ "run": "aoi2026_kalimantan_tengah_starter",
+ "before": "2026-08-17",
+ "after": "2026-10-12",
+ "modis_months_found": [
+  "2026-08",
+  "2026-09",
+  "2026-10"
+ ],
+ "modis_months_missing": [],
+ "cells_compared": 4066,
+ "cell_ha": 21.465867329647757,
+ "ours_burned_ha_20m": 5853.400000000001,
+ "ours_burned_cells_ha": 13244.440142392667,
+ "modis_burned_cells_ha": 42.931734659295515,
+ "tp": 2,
+ "fp": 615,
+ "fn": 0,
+ "tn": 3449,
+ "agreement": 0.8487456960157402,
+ "iou_burned": 0.0032414910858995136,
+ "f1_burned": 0.006462035541195477,
+ "ours_share_of_modis_burned": 1.0,
+ "modis_share_of_ours_burned": 0.0032414910858995136
+}

@@ -1,0 +1,192 @@
+{
+  "name": "Sumatera Selatan 2023 hotspot cluster",
+  "before": "2023-09-02",
+  "after": "2023-11-05",
+  "aoi": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          104.85,
+          -3.55
+        ],
+        [
+          104.85,
+          -3.15
+        ],
+        [
+          105.25,
+          -3.15
+        ],
+        [
+          105.25,
+          -3.55
+        ]
+      ]
+    ]
+  },
+  "tiles": [
+    "48MVB",
+    "48MWB"
+  ],
+  "grid": {
+    "epsg": 32748,
+    "x0": 483320.0,
+    "y0": 9651840.0,
+    "w": 2223,
+    "h": 2212,
+    "res": 20.0,
+    "aoiPixels": 4909916
+  },
+  "stats": {
+    "counts": [
+      0,
+      1525797,
+      1020153,
+      2326110,
+      0,
+      0,
+      37856,
+      0
+    ],
+    "resolution": 20.0,
+    "aoiHa": 196396.64,
+    "burnedHa": 40806.12,
+    "burnedAcres": 100834.117889256,
+    "judgedHa": 101838.0,
+    "waterHa": 1514.24,
+    "obscuredHa": 93044.40000000001,
+    "obscuredPct": 47.375759585296365,
+    "cloudPct": 47.375759585296365,
+    "smokePct": 0.0,
+    "nodataPct": 0.0,
+    "burnedPctOfJudged": 40.06964001649679,
+    "severityHa": {
+      "high": 7890.6,
+      "mod_high": 9107.960000000001,
+      "mod_low": 7695.360000000001,
+      "low": 14068.56,
+      "below_0.10": 2043.64
+    }
+  },
+  "classes": [
+    "outside",
+    "unburned",
+    "burned",
+    "cloud / shadow",
+    "smoke / haze",
+    "no usable imagery",
+    "water",
+    "snow / ice"
+  ],
+  "scenes": {
+    "pre": [
+      {
+        "id": "S2B_48MVB_20230830_0_L2A",
+        "date": "2023-08-30",
+        "cloud": 72.986126,
+        "pixels": 242259
+      },
+      {
+        "id": "S2B_48MWB_20230830_0_L2A",
+        "date": "2023-08-30",
+        "cloud": 56.039786,
+        "pixels": 42669
+      },
+      {
+        "id": "S2A_48MVB_20230825_0_L2A",
+        "date": "2023-08-25",
+        "cloud": 64.360726,
+        "pixels": 674943
+      },
+      {
+        "id": "S2A_48MWB_20230825_0_L2A",
+        "date": "2023-08-25",
+        "cloud": 65.856874,
+        "pixels": 589595
+      },
+      {
+        "id": "S2B_48MVB_20230820_0_L2A",
+        "date": "2023-08-20",
+        "cloud": 70.621091,
+        "pixels": 227935
+      },
+      {
+        "id": "S2B_48MWB_20230820_0_L2A",
+        "date": "2023-08-20",
+        "cloud": 46.041402,
+        "pixels": 575278
+      },
+      {
+        "id": "S2A_48MVB_20230815_0_L2A",
+        "date": "2023-08-15",
+        "cloud": 46.800992,
+        "pixels": 815256
+      },
+      {
+        "id": "S2A_48MWB_20230815_0_L2A",
+        "date": "2023-08-15",
+        "cloud": 44.684947,
+        "pixels": 521036
+      }
+    ],
+    "post": [
+      {
+        "id": "S2B_48MVB_20231108_0_L2A",
+        "date": "2023-11-08",
+        "cloud": 43.466386,
+        "pixels": 1079287
+      },
+      {
+        "id": "S2B_48MWB_20231108_0_L2A",
+        "date": "2023-11-08",
+        "cloud": 48.067403,
+        "pixels": 720316
+      },
+      {
+        "id": "S2A_48MVB_20231113_0_L2A",
+        "date": "2023-11-13",
+        "cloud": 52.334809,
+        "pixels": 735595
+      },
+      {
+        "id": "S2A_48MWB_20231113_0_L2A",
+        "date": "2023-11-13",
+        "cloud": 45.506695,
+        "pixels": 469105
+      },
+      {
+        "id": "S2B_48MWB_20231118_0_L2A",
+        "date": "2023-11-18",
+        "cloud": 64.684314,
+        "pixels": 387230
+      },
+      {
+        "id": "S2A_48MVB_20231123_0_L2A",
+        "date": "2023-11-23",
+        "cloud": 86.709797,
+        "pixels": 31874
+      },
+      {
+        "id": "S2A_48MWB_20231123_0_L2A",
+        "date": "2023-11-23",
+        "cloud": 93.388271,
+        "pixels": 37241
+      }
+    ]
+  },
+  "options": {
+    "window_days": 20,
+    "max_scenes": 4,
+    "max_cloud": 95,
+    "aot_threshold": 0.6,
+    "cloud_buffer": 2,
+    "smooth": true,
+    "aot_mode": "nearest"
+  },
+  "model": {
+    "name": "starter-logreg-v1",
+    "provenance": "STARTER model: hand-calibrated so the decision boundary sits near the USGS low-severity dNBR threshold (~0.10, Key & Benson 2006), tightened for healthy post-fire vegetation and helped by the SWIR NBR2 change. It has NOT been fit to labelled data. Run train/train.py on real fire perimeters to replace it."
+  },
+  "runtime_s": 225.6
+}

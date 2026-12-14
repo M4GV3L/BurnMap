@@ -1,0 +1,254 @@
+{
+  "name": "Sumatera Selatan 2019 hotspot cluster",
+  "before": "2019-08-15",
+  "after": "2019-10-20",
+  "aoi": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          103.75,
+          -2.05
+        ],
+        [
+          103.75,
+          -1.65
+        ],
+        [
+          104.15,
+          -1.65
+        ],
+        [
+          104.15,
+          -2.05
+        ]
+      ]
+    ]
+  },
+  "tiles": [
+    "48MUC",
+    "48MUD",
+    "48MVD",
+    "48MVC"
+  ],
+  "grid": {
+    "epsg": 32748,
+    "x0": 360940.0,
+    "y0": 9817620.0,
+    "w": 2227,
+    "h": 2214,
+    "res": 20.0,
+    "aoiPixels": 4918913
+  },
+  "stats": {
+    "counts": [
+      0,
+      1810151,
+      349288,
+      2758104,
+      220,
+      0,
+      1150,
+      0
+    ],
+    "resolution": 20.0,
+    "aoiHa": 196756.52000000002,
+    "burnedHa": 13971.52,
+    "burnedAcres": 34524.377587776,
+    "judgedHa": 86377.56,
+    "waterHa": 46.0,
+    "obscuredHa": 110332.96,
+    "obscuredPct": 56.07588505834521,
+    "cloudPct": 56.0714125254909,
+    "smokePct": 0.004472532854311512,
+    "nodataPct": 0.0,
+    "burnedPctOfJudged": 16.174941732551833,
+    "severityHa": {
+      "high": 8921.24,
+      "mod_high": 3877.88,
+      "mod_low": 963.4,
+      "low": 195.28,
+      "below_0.10": 13.72
+    }
+  },
+  "classes": [
+    "outside",
+    "unburned",
+    "burned",
+    "cloud / shadow",
+    "smoke / haze",
+    "no usable imagery",
+    "water",
+    "snow / ice"
+  ],
+  "scenes": {
+    "pre": [
+      {
+        "id": "S2B_48MUC_20190814_1_L2A",
+        "date": "2019-08-14",
+        "cloud": 36.492303,
+        "pixels": 513032
+      },
+      {
+        "id": "S2B_48MUD_20190814_1_L2A",
+        "date": "2019-08-14",
+        "cloud": 50.513113,
+        "pixels": 243348
+      },
+      {
+        "id": "S2B_48MUC_20190811_1_L2A",
+        "date": "2019-08-11",
+        "cloud": 89.921421,
+        "pixels": 570464
+      },
+      {
+        "id": "S2B_48MUD_20190811_1_L2A",
+        "date": "2019-08-11",
+        "cloud": 54.332232,
+        "pixels": 387139
+      },
+      {
+        "id": "S2B_48MVC_20190811_1_L2A",
+        "date": "2019-08-11",
+        "cloud": 88.444299,
+        "pixels": 17091
+      },
+      {
+        "id": "S2B_48MVD_20190811_1_L2A",
+        "date": "2019-08-11",
+        "cloud": 67.216235,
+        "pixels": 41415
+      },
+      {
+        "id": "S2A_48MUC_20190809_1_L2A",
+        "date": "2019-08-09",
+        "cloud": 91.124755,
+        "pixels": 29039
+      },
+      {
+        "id": "S2A_48MUD_20190809_1_L2A",
+        "date": "2019-08-09",
+        "cloud": 84.556621,
+        "pixels": 101
+      },
+      {
+        "id": "S2A_48MUC_20190806_3_L2A",
+        "date": "2019-08-06",
+        "cloud": 27.307338,
+        "pixels": 818700
+      },
+      {
+        "id": "S2A_48MUD_20190806_1_L2A",
+        "date": "2019-08-06",
+        "cloud": 58.678311,
+        "pixels": 1056415
+      },
+      {
+        "id": "S2A_48MVC_20190806_3_L2A",
+        "date": "2019-08-06",
+        "cloud": 39.179313,
+        "pixels": 5963
+      },
+      {
+        "id": "S2A_48MVD_20190806_1_L2A",
+        "date": "2019-08-06",
+        "cloud": 55.990297,
+        "pixels": 15094
+      },
+      {
+        "id": "S2B_48MVC_20190801_1_L2A",
+        "date": "2019-08-01",
+        "cloud": 13.329469,
+        "pixels": 72470
+      },
+      {
+        "id": "S2B_48MVD_20190801_1_L2A",
+        "date": "2019-08-01",
+        "cloud": 13.802996,
+        "pixels": 66458
+      },
+      {
+        "id": "S2A_48MVD_20190727_1_L2A",
+        "date": "2019-07-27",
+        "cloud": 33.669055,
+        "pixels": 7
+      }
+    ],
+    "post": [
+      {
+        "id": "S2B_48MUC_20191023_1_L2A",
+        "date": "2019-10-23",
+        "cloud": 11.647447,
+        "pixels": 394108
+      },
+      {
+        "id": "S2B_48MUD_20191023_1_L2A",
+        "date": "2019-10-23",
+        "cloud": 56.856275,
+        "pixels": 330835
+      },
+      {
+        "id": "S2A_48MUC_20191025_1_L2A",
+        "date": "2019-10-25",
+        "cloud": 90.313911,
+        "pixels": 16372
+      },
+      {
+        "id": "S2A_48MVC_20191025_1_L2A",
+        "date": "2019-10-25",
+        "cloud": 69.15409,
+        "pixels": 7827
+      },
+      {
+        "id": "S2A_48MUD_20191104_1_L2A",
+        "date": "2019-11-04",
+        "cloud": 55.437326,
+        "pixels": 875539
+      },
+      {
+        "id": "S2A_48MVC_20191104_3_L2A",
+        "date": "2019-11-04",
+        "cloud": 86.759073,
+        "pixels": 147256
+      },
+      {
+        "id": "S2A_48MVD_20191104_1_L2A",
+        "date": "2019-11-04",
+        "cloud": 56.364489,
+        "pixels": 1124
+      },
+      {
+        "id": "S2A_48MUC_20191107_1_L2A",
+        "date": "2019-11-07",
+        "cloud": 14.44502,
+        "pixels": 175116
+      },
+      {
+        "id": "S2A_48MUD_20191107_1_L2A",
+        "date": "2019-11-07",
+        "cloud": 31.249619,
+        "pixels": 538480
+      },
+      {
+        "id": "S2B_48MVC_20191109_1_L2A",
+        "date": "2019-11-09",
+        "cloud": 74.163121,
+        "pixels": 10471
+      }
+    ]
+  },
+  "options": {
+    "window_days": 20,
+    "max_scenes": 4,
+    "max_cloud": 95,
+    "aot_threshold": 0.6,
+    "cloud_buffer": 2,
+    "smooth": true,
+    "aot_mode": "nearest"
+  },
+  "model": {
+    "name": "idn-logreg-v1",
+    "provenance": "Trained on Indonesian burns: 45 fires from the Gaveau et al. burned-area maps (2019 + 2023, CC BY 4.0), dated with NASA FIRMS VIIRS. Grouped CV (2019) F1 0.82, IoU 0.70; held-out 2023 test F1 0.92, IoU 0.85. Threshold 0.70. Trained 2026-12-14."
+  },
+  "runtime_s": 0.8
+}

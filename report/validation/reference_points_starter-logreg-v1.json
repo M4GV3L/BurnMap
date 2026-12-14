@@ -1,0 +1,109 @@
+{
+ "model": "starter-logreg-v1",
+ "meta": {
+  "n_points": 1298,
+  "n_yes": 353,
+  "n_no": 945,
+  "yes_without_hotspot": 8,
+  "yes_used": 345,
+  "no_used": 300,
+  "no_sampling_fraction": 0.31746031746031744
+ },
+ "points_planned": 645,
+ "judged": 293,
+ "obscured": 346,
+ "obscured_share": 0.5414710485133021,
+ "errors": 6,
+ "judged_in_training_aoi": 1,
+ "judged_yes": 164,
+ "judged_no": 129,
+ "results": {
+  "ours": {
+   "sample": {
+    "n": 293,
+    "overall_accuracy": 0.8907849829351536,
+    "users_accuracy_burned": 0.888235294117647,
+    "producers_accuracy_burned": 0.9207317073170732,
+    "tp": 151,
+    "fp": 19,
+    "fn": 13,
+    "tn": 110
+   },
+   "weighted": {
+    "overall_accuracy": 0.8722714122906984,
+    "users_accuracy_burned": 0.7161489210339104,
+    "producers_accuracy_burned": 0.9207317073170732
+   }
+  },
+  "gaveau_sentinel2": {
+   "sample": {
+    "n": 293,
+    "overall_accuracy": 0.9010238907849829,
+    "users_accuracy_burned": 0.9856115107913669,
+    "producers_accuracy_burned": 0.8353658536585366,
+    "tp": 137,
+    "fp": 2,
+    "fn": 27,
+    "tn": 127
+   },
+   "weighted": {
+    "overall_accuracy": 0.9416147979310944,
+    "users_accuracy_burned": 0.9560362875087229,
+    "producers_accuracy_burned": 0.8353658536585366
+   }
+  },
+  "official_klhk": {
+   "sample": {
+    "n": 293,
+    "overall_accuracy": 0.7201365187713311,
+    "users_accuracy_burned": 0.9767441860465116,
+    "producers_accuracy_burned": 0.5121951219512195,
+    "tp": 84,
+    "fp": 2,
+    "fn": 80,
+    "tn": 127
+   },
+   "weighted": {
+    "overall_accuracy": 0.8486894012448493,
+    "users_accuracy_burned": 0.9302325581395349,
+    "producers_accuracy_burned": 0.5121951219512195
+   }
+  },
+  "mcd64a1": {
+   "sample": {
+    "n": 293,
+    "overall_accuracy": 0.7030716723549488,
+    "users_accuracy_burned": 0.963855421686747,
+    "producers_accuracy_burned": 0.4878048780487805,
+    "tp": 80,
+    "fp": 3,
+    "fn": 84,
+    "tn": 126
+   },
+   "weighted": {
+    "overall_accuracy": 0.8361532392390634,
+    "users_accuracy_burned": 0.8943543879262157,
+    "producers_accuracy_burned": 0.4878048780487805
+   }
+  },
+  "ours_excluding_training_aois": {
+   "sample": {
+    "n": 292,
+    "overall_accuracy": 0.8904109589041096,
+    "users_accuracy_burned": 0.8875739644970414,
+    "producers_accuracy_burned": 0.9202453987730062,
+    "tp": 150,
+    "fp": 19,
+    "fn": 13,
+    "tn": 110
+   },
+   "weighted": {
+    "overall_accuracy": 0.8720470712215681,
+    "users_accuracy_burned": 0.7147962830593281,
+    "producers_accuracy_burned": 0.9202453987730062
+   },
+   "n": 292
+  }
+ },
+ "note": "Accuracy over judged points (clear on both dates). 'weighted' re-weights the subsampled NO points by 1/sampling fraction. Burned = YES."
+}

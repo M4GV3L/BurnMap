@@ -1,0 +1,24 @@
+{
+ "run": "aoi2026_sumatera_selatan_trained",
+ "before": "2026-09-11",
+ "after": "2026-10-27",
+ "modis_months_found": [
+  "2026-09",
+  "2026-10"
+ ],
+ "modis_months_missing": [],
+ "cells_compared": 6197,
+ "cell_ha": 21.465867329647757,
+ "ours_burned_ha_20m": 10533.52,
+ "ours_burned_cells_ha": 25587.313856940127,
+ "modis_burned_cells_ha": 17387.35253701468,
+ "tp": 617,
+ "fp": 575,
+ "fn": 193,
+ "tn": 4812,
+ "agreement": 0.8760690656769404,
+ "iou_burned": 0.44548736462093863,
+ "f1_burned": 0.6163836163836164,
+ "ours_share_of_modis_burned": 0.7617283950617284,
+ "modis_share_of_ours_burned": 0.5176174496644296
+}

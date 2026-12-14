@@ -1,0 +1,25 @@
+{
+ "run": "aoi2026_kalimantan_barat_starter",
+ "before": "2026-08-29",
+ "after": "2026-10-29",
+ "modis_months_found": [
+  "2026-08",
+  "2026-09",
+  "2026-10"
+ ],
+ "modis_months_missing": [],
+ "cells_compared": 6136,
+ "cell_ha": 21.465867329647757,
+ "ours_burned_ha_20m": 47101.88,
+ "ours_burned_cells_ha": 71395.47473840845,
+ "modis_burned_cells_ha": 15906.207691268988,
+ "tp": 691,
+ "fp": 2635,
+ "fn": 50,
+ "tn": 2760,
+ "agreement": 0.5624185136897001,
+ "iou_burned": 0.20468009478672985,
+ "f1_burned": 0.33980821244160314,
+ "ours_share_of_modis_burned": 0.9325236167341431,
+ "modis_share_of_ours_burned": 0.20775706554419723
+}

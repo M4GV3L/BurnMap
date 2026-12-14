@@ -1,0 +1,26 @@
+{
+ "run": "aoi2026_kalimantan_selatan_starter",
+ "before": "2026-07-23",
+ "after": "2026-10-24",
+ "modis_months_found": [
+  "2026-07",
+  "2026-08",
+  "2026-09",
+  "2026-10"
+ ],
+ "modis_months_missing": [],
+ "cells_compared": 4679,
+ "cell_ha": 21.465867329647757,
+ "ours_burned_ha_20m": 20151.88,
+ "ours_burned_cells_ha": 34517.11466607359,
+ "modis_burned_cells_ha": 3541.86810939188,
+ "tp": 152,
+ "fp": 1456,
+ "fn": 13,
+ "tn": 3058,
+ "agreement": 0.6860440265013892,
+ "iou_burned": 0.09376927822331894,
+ "f1_burned": 0.17146080090242527,
+ "ours_share_of_modis_burned": 0.9212121212121213,
+ "modis_share_of_ours_burned": 0.0945273631840796
+}

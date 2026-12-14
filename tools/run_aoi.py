@@ -164,9 +164,9 @@ def main():
         runtime_s=round(time.time() - t0, 1),
     )
     if a.expect_ha:
-        diff = st["burnedHa"] / a.expect_ha - 1
-        summary["parity"] = dict(expected_ha=a.expect_ha, got_ha=st["burnedHa"], rel_diff=diff, tol=a.tol,
-                                 passed=abs(diff) <= a.tol)
+        diff = float(st["burnedHa"]) / a.expect_ha - 1
+        summary["parity"] = dict(expected_ha=a.expect_ha, got_ha=float(st["burnedHa"]), rel_diff=diff, tol=a.tol,
+                                 passed=bool(abs(diff) <= a.tol))
     (out / "stats.json").write_text(json.dumps(summary, indent=2) + "\n")
     write_tif(out / "classes.tif", r["cls"], g, None)
     write_tif(out / "dnbr.tif", r["dnbr"], g, float("nan"))

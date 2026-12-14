@@ -120,6 +120,22 @@ def ua_pa(pred, ref):
                 producers_accuracy_burned=tp / max(1, tp + fn), tp=tp, fp=fp, fn=fn, tn=tn)
 
 
+def training_aoi_flags(pts):
+    """True for points inside a 2019 training-fire AOI (patch bbox + 2 km): possible label leakage."""
+    import math
+    from shapely.geometry import Point, box, shape
+    path = ROOT / "data" / "labels" / "fires_2019.geojson"
+    if not path.exists():
+        return [False] * len(pts)
+    aois = []
+    for f in json.loads(path.read_text())["features"]:
+        w, s_, e, n = shape(f["geometry"]).bounds
+        dx = 2000 / (111_320 * math.cos(math.radians((s_ + n) / 2)))
+        dy = 2000 / 110_574
+        aois.append(box(w - dx, s_ - dy, e + dx, n + dy))
+    return [any(a.contains(Point(p["lon"], p["lat"])) for a in aois) for p in pts]
+
+
 def cmd_score(a):
     model = json.loads(Path(a.model).read_text())
     plan_ = json.loads((CACHE / "plan.json").read_text())
@@ -140,6 +156,8 @@ def cmd_score(a):
         v = cls[r, c] if 0 <= r < g.h and 0 <= c < g.w else P.OUTSIDE
         ours = {P.BURNED: "burned", P.UNBURNED: "unburned", P.WATER: "water"}.get(int(v), "obscured")
         rows.append(dict(p, ours=ours))
+    for r, flag in zip(rows, training_aoi_flags(rows)):
+        r["in_training_aoi"] = flag
     judged = [r for r in rows if r["ours"] in ("burned", "unburned", "water")]
     obscured = sum(r["ours"] == "obscured" for r in rows)
     errors = sum(r["ours"] == "error" for r in rows)
@@ -159,16 +177,25 @@ def cmd_score(a):
                        ("official_klhk", [r["official"] for r in judged]),
                        ("mcd64a1", [r["mcd64a1"] for r in judged])):
         res[name] = dict(sample=ua_pa(pred, ref), weighted=weighted(pred))
+    # same, without the points inside a 2019 training-fire AOI
+    keep = np.array([not r["in_training_aoi"] for r in judged])
+    full_ref, full_w = ref, w
+    ref, w = [x for x, k in zip(full_ref, keep) if k], full_w[keep]
+    pred = [r["ours"] == "burned" for r, k in zip(judged, keep) if k]
+    res["ours_excluding_training_aois"] = dict(sample=ua_pa(pred, ref), weighted=weighted(pred), n=int(keep.sum()))
+    ref, w = full_ref, full_w
     tag = Path(a.model).stem
     OUT.mkdir(parents=True, exist_ok=True)
     summary = dict(model=model.get("name"), meta=meta, points_planned=len(rows), judged=len(judged),
                    obscured=obscured, obscured_share=obscured / max(1, len(rows) - errors), errors=errors,
+                   judged_in_training_aoi=int(sum(r["in_training_aoi"] for r in judged)),
                    judged_yes=sum(ref), judged_no=len(ref) - sum(ref), results=res,
                    note="Accuracy over judged points (clear on both dates). 'weighted' re-weights the subsampled NO "
                         "points by 1/sampling fraction. Burned = YES.")
     (OUT / f"reference_points_{tag}.json").write_text(json.dumps(summary, indent=1))
     with open(OUT / f"reference_points_{tag}.csv", "w", newline="") as fh:
-        wr = csv.DictWriter(fh, ["id", "lon", "lat", "ref", "before", "after", "ours", "gaveau", "official", "mcd64a1"],
+        wr = csv.DictWriter(fh, ["id", "lon", "lat", "ref", "before", "after", "ours", "gaveau", "official", "mcd64a1",
+                                 "in_training_aoi"],
                             extrasaction="ignore")
         wr.writeheader()
         wr.writerows(rows)

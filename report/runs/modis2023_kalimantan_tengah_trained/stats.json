@@ -1,0 +1,200 @@
+{
+  "name": "Kalimantan Tengah 2023 hotspot cluster",
+  "before": "2023-08-26",
+  "after": "2023-10-17",
+  "aoi": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          114.35,
+          -2.75
+        ],
+        [
+          114.35,
+          -2.35
+        ],
+        [
+          114.75,
+          -2.35
+        ],
+        [
+          114.75,
+          -2.75
+        ]
+      ]
+    ]
+  },
+  "tiles": [
+    "50MKB",
+    "49MHS",
+    "50MKC",
+    "49MHT"
+  ],
+  "grid": {
+    "epsg": 32750,
+    "x0": 205260.0,
+    "y0": 9740060.0,
+    "w": 2230,
+    "h": 2218,
+    "res": 20.0,
+    "aoiPixels": 4923960
+  },
+  "stats": {
+    "counts": [
+      0,
+      3292012,
+      447928,
+      1146789,
+      0,
+      0,
+      37231,
+      0
+    ],
+    "resolution": 20.0,
+    "aoiHa": 196958.4,
+    "burnedHa": 17917.12,
+    "burnedAcres": 44274.167461056,
+    "judgedHa": 149597.6,
+    "waterHa": 1489.24,
+    "obscuredHa": 45871.56,
+    "obscuredPct": 23.289973923427485,
+    "cloudPct": 23.289973923427485,
+    "smokePct": 0.0,
+    "nodataPct": 0.0,
+    "burnedPctOfJudged": 11.976876634384508,
+    "severityHa": {
+      "high": 6386.12,
+      "mod_high": 7489.12,
+      "mod_low": 3246.6800000000003,
+      "low": 727.5600000000001,
+      "below_0.10": 67.64
+    }
+  },
+  "classes": [
+    "outside",
+    "unburned",
+    "burned",
+    "cloud / shadow",
+    "smoke / haze",
+    "no usable imagery",
+    "water",
+    "snow / ice"
+  ],
+  "scenes": {
+    "pre": [
+      {
+        "id": "S2A_50MKB_20230823_0_L2A",
+        "date": "2023-08-23",
+        "cloud": 24.27389,
+        "pixels": 284766
+      },
+      {
+        "id": "S2A_50MKC_20230823_0_L2A",
+        "date": "2023-08-23",
+        "cloud": 59.524047,
+        "pixels": 598062
+      },
+      {
+        "id": "S2B_50MKB_20230818_0_L2A",
+        "date": "2023-08-18",
+        "cloud": 23.829001,
+        "pixels": 183803
+      },
+      {
+        "id": "S2B_50MKC_20230818_0_L2A",
+        "date": "2023-08-18",
+        "cloud": 23.463154,
+        "pixels": 3641751
+      },
+      {
+        "id": "S2A_50MKB_20230813_0_L2A",
+        "date": "2023-08-13",
+        "cloud": 20.394769,
+        "pixels": 2212
+      },
+      {
+        "id": "S2A_50MKC_20230813_0_L2A",
+        "date": "2023-08-13",
+        "cloud": 43.992949,
+        "pixels": 189275
+      },
+      {
+        "id": "S2B_50MKB_20230808_0_L2A",
+        "date": "2023-08-08",
+        "cloud": 4.145484,
+        "pixels": 595
+      },
+      {
+        "id": "S2B_50MKC_20230808_0_L2A",
+        "date": "2023-08-08",
+        "cloud": 19.343492,
+        "pixels": 22255
+      }
+    ],
+    "post": [
+      {
+        "id": "S2B_50MKB_20231017_0_L2A",
+        "date": "2023-10-17",
+        "cloud": 54.501528,
+        "pixels": 84462
+      },
+      {
+        "id": "S2B_50MKC_20231017_0_L2A",
+        "date": "2023-10-17",
+        "cloud": 61.573273,
+        "pixels": 640829
+      },
+      {
+        "id": "S2A_50MKB_20231022_0_L2A",
+        "date": "2023-10-22",
+        "cloud": 50.756401,
+        "pixels": 29542
+      },
+      {
+        "id": "S2A_50MKC_20231022_0_L2A",
+        "date": "2023-10-22",
+        "cloud": 77.784133,
+        "pixels": 855099
+      },
+      {
+        "id": "S2B_50MKB_20231027_0_L2A",
+        "date": "2023-10-27",
+        "cloud": 10.495941,
+        "pixels": 169664
+      },
+      {
+        "id": "S2B_50MKC_20231027_0_L2A",
+        "date": "2023-10-27",
+        "cloud": 18.594003,
+        "pixels": 1920628
+      },
+      {
+        "id": "S2A_50MKC_20231101_0_L2A",
+        "date": "2023-11-01",
+        "cloud": 84.638292,
+        "pixels": 52606
+      },
+      {
+        "id": "S2B_50MKB_20231106_0_L2A",
+        "date": "2023-11-06",
+        "cloud": 54.569197,
+        "pixels": 25210
+      }
+    ]
+  },
+  "options": {
+    "window_days": 20,
+    "max_scenes": 4,
+    "max_cloud": 95,
+    "aot_threshold": 0.6,
+    "cloud_buffer": 2,
+    "smooth": true,
+    "aot_mode": "nearest"
+  },
+  "model": {
+    "name": "idn-logreg-v1",
+    "provenance": "Trained on Indonesian burns: 45 fires from the Gaveau et al. burned-area maps (2019 + 2023, CC BY 4.0), dated with NASA FIRMS VIIRS. Grouped CV (2019) F1 0.82, IoU 0.70; held-out 2023 test F1 0.92, IoU 0.85. Threshold 0.70. Trained 2026-12-14."
+  },
+  "runtime_s": 1.0
+}

@@ -17,10 +17,18 @@
   - **Final model** retrained on 2019 + 2023 → `model.json` / `model.js` / `models/idn-logreg-v1.json` (668 bytes). Export check max |Δp| = 0.
 - **Phase 4 (browser parity):** RF/XGB evaluators were built and tested (synthetic fixtures) even though logreg shipped. `node --test tests/*.test.js`: 7/7 pass; shipped model 8,000 vectors, 100% label agreement, max |Δp| 2.2e-16. Benchmark (`report/metrics/benchmark.txt`): shipped model 16M px in 0.9 s; RF 25 trees 15.5 s; XGB 40 trees 9.6 s.
 
+- **Phase 5 (validation, 2026):** all tables in `report/RESULTS.md`.
+  - Reference points (`tools/validate_points.py`): 345 YES (8 without a hotspot excluded) + 300 random NO; 293 judged, 346 obscured (54%), 6 errors. Trained weighted OA 0.947, UA 1.000, PA 0.817; starter 0.872 / 0.716 / 0.921; Gaveau 0.942; KLHK 0.849; MCD64A1 0.836. 1 judged point inside a 2019 training-fire AOI; excluding it changes nothing (0.947).
+  - MCD64A1 (`tools/run_modis_aois.sh`, `compare_modis.py`, `modis_summary.py`): 3 AOIs 2019 + 2 AOIs 2023 (Sept 2023 missing in MCD64A1) + 2026 test box and 4 AOIs. Trained map closer to Gaveau than MODIS in all 5 (F1 0.71–0.90 vs 0.31–0.63).
+  - 2026: test box trained 4,350 ha (starter 12,362); 4 hotspot-cluster AOIs (`report/aois_2026.json`). FIRMS plausibility (`tools/firms_plausibility.py`): trained burned area within 1 km of a hotspot 93–100% (starter 55–79%); clear-pixel hotspots hit 98–100% except Kalimantan Selatan 73% (starter 92%). Side-by-side figure `report/figures/testbox_2026_starter_vs_trained.png`.
+  - Outside the training region (`tools/run_outside.sh`): trained model undercounts Eaton (3,681 vs 5,674 ha) and Lahaina (559 vs ~880); close on Palisades and Jasper.
+- **Phase 6:** presets grouped (Indonesia 2026 / Indonesia 2019 & 2023 / outside the training region), 4 new 2026 presets; BurnMap in title, header, package.json, download names; README rewritten; `report/RESULTS.md`; `tools/get_data.sh`.
+- **Phase 7:** `node --test tests/*.test.js` 7/7; `run_aoi.py --expect-ha` passes for starter (12,362) and trained (4,350); headless Edge (`tools/smoke_app.py`, Playwright installed in `.venv` only) runs the test box preset: 4,349.96 ha, no console errors (`report/figures/app_smoke.png`).
+
 ## Next
 
-- Open check: confirm the engine.js AOT fix in the browser on an AOI that actually has smoke (compare with `tools/run_aoi.py`); and the team can reload the app and rerun the test box (expect 12,362 ha again).
-- Phase 5: score reference points, MODIS comparisons, 2026 AOIs with the trained model, side-by-side PNG, FIRMS plausibility.
+- Push `indonesia-model` and open a PR when the team says so.
+- Optional (brief): precomputed FIRMS hotspot GeoJSON layer for the presets.
 
 ## Phase 2 data facts
 
@@ -40,6 +48,8 @@
 - **Zone-edge tile gap (fixed in engine.js and pipeline.py)**: the archive has no tiles for some partial MGRS columns at UTM zone edges (e.g. zone 50 has no "J" column), so AOIs in 114.0–114.3°E found no scenes ("No Sentinel-2 scenes…") in both pipelines. Now, within 1° of a zone edge, the neighbour zone's tile at the same latitude is also a candidate. engine.js reprojects it as before; Python uses one zone per AOI (`pick_zone`).
 
 - **Malaysian fires labelled as Kalimantan (fixed, Phase 2)**: the Gaveau rasters also cover Sarawak/Sabah, and `province_of` fell back to the *nearest* Indonesian province with no distance limit, so 31 candidates in Malaysia (2019) were labelled "Kalimantan Timur/Barat". One (2019-007, Sarawak, April 2019) had been accepted. Now the fallback only applies within 0.2° (coastal points outside the generalised outline); anything farther is "Outside Indonesia" and skipped. `build_fires.py relabel` fixed the files in place, keeping ranks (cache keys use them). 2023 had none in its ranked list.
+
+- **`run_aoi.py --expect-ha` crashed writing stats.json** (numpy bool not JSON serialisable) once `burnedHa` became a numpy float; fixed with explicit casts.
 
 ## Key numbers
 

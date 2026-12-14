@@ -1,0 +1,46 @@
+{
+ "run": "modis2019_sumatera_selatan_starter",
+ "before": "2019-08-15",
+ "after": "2019-10-20",
+ "modis_months_found": [
+  "2019-08",
+  "2019-09",
+  "2019-10"
+ ],
+ "modis_months_missing": [],
+ "cells_compared": 5829,
+ "cell_ha": 21.465867329647757,
+ "ours_burned_ha_20m": 20558.0,
+ "ours_burned_cells_ha": 29279.44303763954,
+ "modis_burned_cells_ha": 12664.861724492177,
+ "tp": 554,
+ "fp": 810,
+ "fn": 36,
+ "tn": 4429,
+ "agreement": 0.8548636129696345,
+ "iou_burned": 0.39571428571428574,
+ "f1_burned": 0.5670419651995906,
+ "ours_share_of_modis_burned": 0.9389830508474576,
+ "modis_share_of_ours_burned": 0.40615835777126097,
+ "gaveau_annual": {
+  "burned_cells_ha": 19684.200341286993,
+  "ours_vs_gaveau": {
+   "tp": 912,
+   "fp": 452,
+   "fn": 5,
+   "tn": 4460,
+   "agreement": 0.9215989020415165,
+   "iou_burned": 0.6661796932067202,
+   "f1_burned": 0.7996492766330556
+  },
+  "modis_vs_gaveau": {
+   "tp": 470,
+   "fp": 120,
+   "fn": 447,
+   "tn": 4792,
+   "agreement": 0.9027277406073083,
+   "iou_burned": 0.4532304725168756,
+   "f1_burned": 0.6237558062375581
+  }
+ }
+}
