@@ -11,3 +11,4 @@ matplotlib
 pystac-client
 planetary-computer
 requests
+pyshp

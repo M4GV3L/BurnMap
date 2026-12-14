@@ -12,7 +12,21 @@
 ## Next
 
 - Open check: confirm the engine.js AOT fix in the browser on an AOI that actually has smoke (compare with `tools/run_aoi.py`); and the team can reload the app and rerun the test box (expect 12,362 ha again).
-- Phase 2: download Gaveau 2019/2023 rasters + reference points; candidate fires; FIRMS dating.
+- Phase 2 (in progress): extraction of ranked fires running (`train/extract.py`, logs `data/extract_<year>.log`).
+- Phase 3: `train/train.py cv` → `select` → `test` (once) → `final`.
+
+## Phase 2 data facts
+
+- **Gaveau et al. annual maps** (Zenodo 19104282, CC BY 4.0), `IDN_BurnedAreaAnnual_{2019,2023}_TTM.tif`: EPSG:4326, 256,375 × 95,395 px, pixel 0.00017966° (~20 m), uint8, no nodata value set, values 0 (unburned), 1, 2+ (months detected burned), overviews 2–512, bounds 94.99–141.05°E, 11.03°S–6.10°N.
+- **Reference points** (Zenodo 4551243): shapefile, EPSG:4326 (GCS WGS84), 1,298 points; fields `ID, Reference, C_SENTINEL, C_OFFICIAL, C_MCD64A1` (YES/NO, Yes/No) + numeric `SENTINEL, OFFICIAL, MCD64A1`. Note the field is `Reference`, not `REFERENCE`.
+- **FIRMS availability** (checked 2026-12-14): VIIRS_SNPP_SP and VIIRS_NOAA20_SP to 2026-08-31; NRT from 2026-09-01 (SNPP_NRT to 2026-11-02, NOAA20/21_NRT to 2026-12-13). `BA_VIIRS` listed to 2026-09-01 (check for the 2026 NASA comparison).
+- **FIRMS downloads**: Indonesia bbox, whole calendar year, SNPP + NOAA-20 SP: 943,365 detections (2019), 541,601 (2023). Cached in `data/firms/`.
+- **Candidates** (`tools/build_fires.py scan`): 3,183 (2019), 2,345 (2023) value==1 patches of 100–20,000 ha with AOI ≤ 30×30 km in one UTM zone. **Dated**: 1,156 (2019; dropped 24 no hotspot, 2,003 span > 45 d), 877 (2023; 24 / 1,444).
+
+## Bugs found
+
+- **AOT read (fixed, Phase 1)**: see above.
+- **Zone-edge tile gap (fixed in engine.js and pipeline.py)**: the archive has no tiles for some partial MGRS columns at UTM zone edges (e.g. zone 50 has no "J" column), so AOIs in 114.0–114.3°E found no scenes ("No Sentinel-2 scenes…") in both pipelines. Now, within 1° of a zone edge, the neighbour zone's tile at the same latitude is also a candidate. engine.js reprojects it as before; Python uses one zone per AOI (`pick_zone`).
 
 ## Key numbers
 
@@ -26,4 +40,8 @@
 
 - **2026-12-14:** The earlier ~273 km² test run (12,443 ha) is not used as the parity target, and `report/inputs/test_2026_summary.json` is skipped (team instruction). Its AOI polygon isn't available, so the 2026 test AOI is redefined as the preset bbox above, and the parity target is a fresh app run on it.
 - **2026-12-14:** Python 3.12 venv (3.14 is the system default, but 3.12 has the most reliable wheels for rasterio and xgboost).
-- **2026-12-14:** The brief (`burnmap-claude-code-prompt.md`) stays untracked in the repo root.
+- **2026-12-14:** The brief (`burnmap-claude-code-prompt.md`) stays untracked in the repo root (listed in `.git/info/exclude`).
+- **2026-12-14:** Provinces from Natural Earth admin-1 (public domain, pre-2022 boundaries): "Papua Selatan (approx.)" = Papua south of 6°S; North Kalimantan is inside "Kalimantan Timur".
+- **2026-12-14:** FIRMS hotspots fetched for whole calendar years (not just the season), so an early-year burn can't be dated by late-season hotspots.
+- **2026-12-14:** Fire ranking = round-robin over (province × size class 100–500 / 500–2,000 / 2,000–20,000 ha), highest hotspot density first; extraction walks the ranking until 30 (2019) / 15 (2023) fires pass the 70%-clear check. Cloud/haze drops are recorded per fire in `data/cache/fires/*.drop.json`.
+- **2026-12-14:** Python runner is single-zone: if other-zone scenes touch an AOI that its own zone already covers, Python ignores them (the browser would mosaic them). Parity on the test box is unaffected (no other-zone scene touches it).

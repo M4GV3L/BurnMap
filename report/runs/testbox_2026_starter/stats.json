@@ -158,7 +158,7 @@
     "name": "starter-logreg-v1",
     "provenance": "STARTER model: hand-calibrated so the decision boundary sits near the USGS low-severity dNBR threshold (~0.10, Key & Benson 2006), tightened for healthy post-fire vegetation and helped by the SWIR NBR2 change. It has NOT been fit to labelled data. Run train/train.py on real fire perimeters to replace it."
   },
-  "runtime_s": 117.4,
+  "runtime_s": 117.8,
   "parity": {
     "expected_ha": 12362.0,
     "got_ha": 12362.2,

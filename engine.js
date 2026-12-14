@@ -691,9 +691,19 @@
       for (let t = 0; t < k; t++) pts.push([a[0] + (b[0] - a[0]) * t / k, a[1] + (b[1] - a[1]) * t / k]);
     }
     pts.push([(w + e) / 2, (s + n) / 2]);
+    // Near a UTM zone edge the archive may hold only the neighbouring zone's tiles (e.g. zone
+    // 50 has no "J" column, so 114.0-114.3°E is covered by 49MH*), so within 1° of an edge
+    // the neighbour zone's tile at the same latitude is a candidate too. Scenes that don't
+    // touch the AOI are dropped below. Keep in sync with candidate_tiles in train/pipeline.py.
     const cands = new Map();
-    for (const [x, y] of pts) {
+    const addTile = (x, y) => {
       try { const t = mgrsTile(x, y); if (!cands.has(t.id)) cands.set(t.id, t); } catch { /* polar */ }
+    };
+    for (const [x, y] of pts) {
+      addTile(x, y);
+      const west = -180 + Math.floor((x + 180) / 6) * 6;
+      if (x - west < 1 && west > -180) addTile(west - 0.01, y);
+      if (west + 6 - x < 1 && west + 6 < 180) addTile(west + 6.01, y);
     }
     log(`Searching ${cands.size} Sentinel-2 tile${cands.size > 1 ? 's' : ''}: ${[...cands.keys()].join(', ')}`);
 

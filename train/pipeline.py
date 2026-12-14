@@ -169,12 +169,23 @@ def candidate_tiles(ring):
         pts += [(a[0] + (b[0] - a[0]) * t / k, a[1] + (b[1] - a[1]) * t / k) for t in range(k)]
     pts.append(((w + e) / 2, (s + n) / 2))
     out = {}
-    for x, y in pts:
+
+    def add(x, y):
         try:
             t = mgrs_tile(x, y)
             out.setdefault(t["id"], t)
         except Exception:
             pass
+
+    # within 1 deg of a zone edge, also the neighbour zone's tile (engine.js does the same):
+    # the archive may hold only that zone's tiles there (e.g. no 50MJ*; 49MH* covers 114.0-114.3E)
+    for x, y in pts:
+        add(x, y)
+        west = -180 + math.floor((x + 180) / 6) * 6
+        if x - west < 1 and west > -180:
+            add(west - 0.01, y)
+        if west + 6 - x < 1 and west + 6 < 180:
+            add(west + 6.01, y)
     return list(out.values())
 
 
@@ -311,11 +322,41 @@ def tile_origin(href):
     return _origin_cache[href]
 
 
-def build_grid(ring, scenes) -> Grid:
-    """engine.js buildGrid at level 0: UTM zone of the AOI centre, snapped to a same-zone tile."""
+def pick_zone(ring, pre, post):
+    """Python grids are single-zone (engine.js reprojects other zones into the AOI-centre zone).
+    Use the AOI-centre zone when its scenes alone cover the AOI in both periods (then results
+    match engine.js whenever no other-zone scene touches the AOI); otherwise the other zone
+    if it alone covers it. Returns (pre, post, note)."""
+    w, s, e, n = bbox_of(ring)
+    home = zone_of(utm_epsg_of((w + e) / 2, (s + n) / 2))
+    samples = aoi_samples(ring, 30)
+
+    def cov(scs):
+        return sum(any(sc.geometry.contains(_pt(x, y)) for sc in scs) for x, y in samples) / len(samples)
+
+    zones = [home] + sorted({zone_of(sc.epsg) for sc in pre + post} - {home})
+    for z in zones:
+        a = [sc for sc in pre if zone_of(sc.epsg) == z]
+        b = [sc for sc in post if zone_of(sc.epsg) == z]
+        if a and b and cov(a) >= 0.98 and cov(b) >= 0.98:
+            dropped = len(pre) + len(post) - len(a) - len(b)
+            note = None
+            if z != home:
+                note = f"Python grid uses UTM zone {z}: the AOI's own zone {home} has no full tile coverage here"
+            elif dropped:
+                note = f"Python grid is single-zone: ignoring {dropped} scene(s) from other zones (browser would mosaic them)"
+            return a, b, note
+    raise RuntimeError("no single UTM zone covers the AOI in both periods; the Python runner needs one zone")
+
+
+def build_grid(ring, scenes, zone=None) -> Grid:
+    """engine.js buildGrid at level 0: UTM zone of the AOI centre, snapped to a same-zone tile.
+    zone overrides the AOI-centre zone (see pick_zone)."""
     w, s, e, n = bbox_of(ring)
     lon, lat = (w + e) / 2, (s + n) / 2
     epsg = utm_epsg_of(lon, lat)
+    if zone is not None and zone != zone_of(epsg):
+        epsg = (32700 if lat < 0 else 32600) + zone
     zone = zone_of(epsg)
     tf = Transformer.from_crs(4326, epsg, always_xy=True)
     dense = []
@@ -595,7 +636,10 @@ def prepare(ring, before, after, o=None):
         raise ValueError("before must be earlier than after")
     with rasterio.Env(**GDAL_ENV):
         pre_s, post_s, tiles = discover(ring, before, after, o)
-        g = build_grid(ring, pre_s + post_s)
+        pre_s, post_s, zone_note = pick_zone(ring, pre_s, post_s)
+        if zone_note:
+            log(zone_note)
+        g = build_grid(ring, pre_s + post_s, zone=zone_of(pre_s[0].epsg))
         log(f"Area: {g.area_km2:,.0f} km2 · {g.w}x{g.h} px at {g.res:.0f} m · EPSG:{g.epsg}")
         with ThreadPoolExecutor(8) as pool:
             log(f"Before composite (target {before}):")
