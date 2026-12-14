@@ -23,7 +23,7 @@
   - 2026: test box trained 4,350 ha (starter 12,362); 4 hotspot-cluster AOIs (`report/aois_2026.json`). FIRMS plausibility (`tools/firms_plausibility.py`): trained burned area within 1 km of a hotspot 93–100% (starter 55–79%); clear-pixel hotspots hit 98–100% except Kalimantan Selatan 73% (starter 92%). Side-by-side figure `report/figures/testbox_2026_starter_vs_trained.png`.
   - Outside the training region (`tools/run_outside.sh`): trained model undercounts Eaton (3,681 vs 5,674 ha) and Lahaina (559 vs ~880); close on Palisades and Jasper.
 - **Phase 6:** presets grouped (Indonesia 2026 / Indonesia 2019 & 2023 / outside the training region), 4 new 2026 presets; BurnMap in title, header, package.json, download names; README rewritten; `report/RESULTS.md`; `tools/get_data.sh`.
-- **Phase 7:** `node --test tests/*.test.js` 7/7; `run_aoi.py --expect-ha` passes for starter (12,362) and trained (4,350); headless Edge (`tools/smoke_app.py`, Playwright installed in `.venv` only) runs the test box preset: 4,349.96 ha, no console errors (`report/figures/app_smoke.png`).
+- **Phase 7:** `node --test tests/*.test.js` 7/7; `run_aoi.py --expect-ha` passes for starter (12,362) and trained (4,350); headless Edge (`tools/smoke_app.py`, Playwright installed in `.venv` only) runs the test box preset: 4,349.96 ha, no console errors (`report/figures/app_smoke.png`). AOT/smoke fix confirmed in the browser: South Kalimantan 2026 preset (8.29% smoke-masked) gives 4,795.84 ha, smoke 8.294%, cloud 64.03%, identical to Python (`report/figures/app_smoke_kalsel.png`).
 
 ## Next
 

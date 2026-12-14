@@ -199,6 +199,7 @@ Source: `report/runs/outside_*/stats.json`.
 | Same for synthetic Random Forest / XGBoost / logistic models | 100% labels; max \|Δp\| 3.3 × 10⁻¹⁶ / 1.2 × 10⁻⁷ / 2.2 × 10⁻¹⁶ |
 | Full pipeline parity, 2026 test box, starter model | app 12,362 ha = Python 12,362 ha (area, water, severity classes identical) |
 | Full app in headless Edge, trained model, test box | 4,349.96 ha = Python; no console errors |
+| Same, South Kalimantan 2026 preset (8.3% smoke-masked, 64% cloud) | 4,795.84 ha = Python; smoke and cloud shares identical |
 | Speed, 16 M pixels (Node v25) | trained model 0.9 s (budget ~20 s); RF 25 trees 15.5 s; XGBoost 40 trees 9.6 s |
 | Model size | 668 bytes |
 
