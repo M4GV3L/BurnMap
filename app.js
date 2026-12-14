@@ -6,7 +6,7 @@
   const C = B.C;
 
   const PRESETS = [
-    { name: 'Central Kalimantan test box (2026)', bbox: [114.79, -2.83, 114.93, -2.67], before: '2026-07-31', after: '2026-10-01', note: '2026 test AOI (~275 km² peatland, former Mega Rice Project canals); runs at 20 m. No ground truth: qualitative and FIRMS checks only' },
+    { name: 'Central Kalimantan test box (2026)', bbox: [114.79, -2.83, 114.93, -2.67], before: '2026-07-31', after: '2026-10-01', note: '2026 test AOI (~277 km² peatland, former Mega Rice Project canals); runs at 20 m. No ground truth: qualitative and FIRMS checks only' },
     { name: 'Central Kalimantan peatlands, Indonesia (2019 haze season) — ~197,000 km²', bbox: [111.5, -3.6, 115.5, 0.4], before: '2019-07-31', after: '2019-10-25', note: 'Very large, crosses the equator and two UTM zones; runs at 160 m. Expect heavy cloud & smoke' },
     { name: 'Ogan Komering Ilir peat fires, South Sumatra (2023)', bbox: [105.2, -3.6, 106.0, -2.9], before: '2023-07-31', after: '2023-10-31', note: 'Peatland fires; runs at 40 m' },
     { name: 'Eaton Fire, California (Jan 2025)', bbox: [-118.19, 34.15, -118.01, 34.26], before: '2025-01-06', after: '2025-01-14', note: 'Official: 14,021 ac / 5,674 ha' },
