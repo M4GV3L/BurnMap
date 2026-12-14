@@ -32,7 +32,7 @@
     if (!f) return;
     try {
       const m = JSON.parse(await f.text());
-      for (const k of ['features', 'mean', 'std', 'coef', 'intercept']) if (!(k in m)) throw new Error(`missing "${k}"`);
+      B.prepareModel(m); // validates per type (logistic_regression, random_forest, gradient_boosted_trees)
       m.threshold ??= 0.5; m.name ??= f.name; m.provenance ??= 'custom model';
       model = m; showModel();
     } catch (err) { alert('Invalid model file: ' + err.message); }
@@ -234,7 +234,8 @@
     let m;
     if (msg.startsWith('Before composite')) setProgress(1, 0);
     else if (msg.startsWith('After composite')) setProgress(2, 0);
-    else if (msg.startsWith('Computing dNBR')) setProgress(3, 0.3);
+    else if (msg.startsWith('Computing dNBR')) setProgress(3, 0.1);
+    else if ((m = msg.match(/classified (\d+)%/))) setProgress(3, 0.1 + 0.9 * (+m[1] / 100));
     else if ((m = msg.match(/filled ([\d.]+)% of area/)) && (stage === 1 || stage === 2)) setProgress(stage, +m[1] / 100);
     else if (msg.startsWith('Area:') && stage === 0) setProgress(0, 0.8);
     else if (/before-scenes/.test(msg) && stage === 0) setProgress(0, 0.5);

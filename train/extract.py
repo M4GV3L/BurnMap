@@ -97,19 +97,34 @@ def process(ft, year, hs):
     geom = shape(ft["geometry"])
     ring = aoi_ring(geom, p["lat"])
     before, after = dt.date.fromisoformat(p["before"]), dt.date.fromisoformat(p["after"])
+    o = dict(P.DEFAULTS)
     try:
-        r = P.prepare(ring, before, after)
+        # same steps as pipeline.prepare, but stop after the before-composite if the patch
+        # can no longer reach MIN_CLEAR (saves half the work on hazy fires)
+        with rasterio.Env(**P.GDAL_ENV), ThreadPoolExecutor(8) as pool:
+            pre_s, post_s, tiles = P.discover(ring, before, after, o)
+            pre_s, post_s, note = P.pick_zone(ring, pre_s, post_s)
+            if note:
+                P.log(f"[{key}] {note}")
+            g = P.build_grid(ring, pre_s + post_s, zone=P.zone_of(pre_s[0].epsg))
+            to_utm = Transformer.from_crs(4326, g.epsg, always_xy=True).transform
+            patch = rasterize([mapping(P.shp_transform(to_utm, geom))], out_shape=(g.h, g.w),
+                              transform=g.transform, fill=0, default_value=1).astype(bool)
+            pre = P.composite(pre_s, before, g, o, pool)
+            pre_clear = float(pre["filled"][patch].mean()) if patch.any() else 0.0
+            if pre_clear < MIN_CLEAR:
+                drop.write_text(json.dumps(dict(reason="cloudy", stage="before", key=key, clear_frac=round(pre_clear, 4),
+                                                tiles=tiles, scenes=dict(pre=pre["used"]))))
+                P.log(f"[{key}] dropped: {pre_clear:.0%} of patch clear on the before date")
+                return key
+            post = P.composite(post_s, after, g, o, pool)
     except Exception as e:
         drop.write_text(json.dumps(dict(reason="pipeline_error", error=str(e)[:300])))
         P.log(f"[{key}] dropped: {e}")
         return key
-    g, pre, post = r["grid"], r["pre"], r["post"]
-    to_utm = Transformer.from_crs(4326, g.epsg, always_xy=True).transform
-    patch = rasterize([mapping(P.shp_transform(to_utm, geom))], out_shape=(g.h, g.w),
-                      transform=g.transform, fill=0, default_value=1).astype(bool)
     both = pre["filled"] & post["filled"]
     clear = float(both[patch].mean()) if patch.any() else 0.0
-    info = dict(key=key, clear_frac=round(clear, 4), tiles=r["tiles"],
+    info = dict(key=key, clear_frac=round(clear, 4), tiles=tiles,
                 scenes=dict(pre=pre["used"], post=post["used"]))
     if clear < MIN_CLEAR:
         drop.write_text(json.dumps(dict(reason="cloudy", **info)))

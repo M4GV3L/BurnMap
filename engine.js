@@ -582,32 +582,130 @@
 
   function featureVector(names, f) { return names.map((k) => f[k]); }
 
-  function predictProba(model, x) {
-    let z = model.intercept;
-    for (let i = 0; i < x.length; i++) z += model.coef[i] * ((x[i] - model.mean[i]) / model.std[i]);
-    return 1 / (1 + Math.exp(-z));
+  /*
+   * Model types (keep in sync with model_proba / tree_sum in train/train.py):
+   *  logistic_regression    {mean, std, coef, intercept}
+   *  random_forest          {op: 'le', trees}: P = mean of leaf values (P(burned) per leaf)
+   *  gradient_boosted_trees {op: 'lt', base_margin, trees}: P = sigmoid(base_margin + sum of leaf margins)
+   * Tree: parallel arrays {feature, threshold, left, right, value}; feature -1 = leaf.
+   * Exactness: scikit-learn compares float32-cast features with <= against a double
+   * threshold; XGBoost compares float32 features with < against a float32 split value.
+   * So features go through Math.fround, and XGBoost thresholds too.
+   */
+  const MODEL_TYPES = ['logistic_regression', 'random_forest', 'gradient_boosted_trees'];
+
+  // Validate a model JSON and compile its trees into typed arrays (cached on the object).
+  function prepareModel(model) {
+    if (model.__prepared) return model.__prepared;
+    const type = model.type || 'logistic_regression';
+    if (!MODEL_TYPES.includes(type)) throw new Error(`unknown model type "${type}"`);
+    if (!Array.isArray(model.features) || !model.features.length) throw new Error('missing "features"');
+    const known = ['dNBR', 'postNBR', 'preNBR', 'dNBR2'];
+    for (const f of model.features) if (!known.includes(f)) throw new Error(`unknown feature "${f}"`);
+    const nf = model.features.length;
+    let prep;
+    if (type === 'logistic_regression') {
+      for (const k of ['mean', 'std', 'coef']) {
+        if (!Array.isArray(model[k]) || model[k].length !== nf) throw new Error(`"${k}" must have ${nf} numbers`);
+      }
+      if (typeof model.intercept !== 'number') throw new Error('missing "intercept"');
+      prep = { type };
+    } else {
+      const lt = type === 'gradient_boosted_trees';
+      if ((model.op || (lt ? 'lt' : 'le')) !== (lt ? 'lt' : 'le')) throw new Error(`"op" must be "${lt ? 'lt' : 'le'}" for ${type}`);
+      if (!Array.isArray(model.trees) || !model.trees.length) throw new Error('missing "trees"');
+      const trees = model.trees.map((t, i) => {
+        const n = t.feature?.length;
+        for (const k of ['feature', 'threshold', 'left', 'right', 'value']) {
+          if (!Array.isArray(t[k]) || t[k].length !== n) throw new Error(`tree ${i}: "${k}" must have ${n} entries`);
+        }
+        const feature = Int32Array.from(t.feature), left = Int32Array.from(t.left), right = Int32Array.from(t.right);
+        for (let k = 0; k < n; k++) {
+          if (feature[k] >= nf) throw new Error(`tree ${i}: feature index ${feature[k]} out of range`);
+          if (feature[k] >= 0 && !(left[k] > k && right[k] > k && left[k] < n && right[k] < n)) throw new Error(`tree ${i}: bad child index at node ${k}`);
+        }
+        return {
+          feature, left, right,
+          threshold: lt ? Float32Array.from(t.threshold) : Float64Array.from(t.threshold),
+          value: Float64Array.from(t.value),
+        };
+      });
+      if (lt && typeof model.base_margin !== 'number') throw new Error('missing "base_margin"');
+      // flatten all trees into contiguous typed arrays (child indices made absolute) for speed
+      const total = trees.reduce((a, t) => a + t.feature.length, 0);
+      const F = new Int32Array(total), TH = new Float64Array(total), L = new Int32Array(total), R = new Int32Array(total);
+      const V = new Float64Array(total), roots = new Int32Array(trees.length);
+      let off = 0;
+      trees.forEach((t, i) => {
+        roots[i] = off;
+        for (let k = 0; k < t.feature.length; k++) {
+          F[off + k] = t.feature[k]; TH[off + k] = t.threshold[k]; V[off + k] = t.value[k];
+          L[off + k] = t.feature[k] >= 0 ? off + t.left[k] : -1; R[off + k] = t.feature[k] >= 0 ? off + t.right[k] : -1;
+        }
+        off += t.feature.length;
+      });
+      prep = { type, lt, base: lt ? model.base_margin : 0, nt: trees.length, F, TH, L, R, V, roots, xf: new Float64Array(nf) };
+    }
+    Object.defineProperty(model, '__prepared', { value: prep, enumerable: false, configurable: true });
+    return prep;
   }
+
+  function predictProba(model, x) {
+    const p = prepareModel(model);
+    if (p.type === 'logistic_regression') {
+      let z = model.intercept;
+      for (let i = 0; i < x.length; i++) z += model.coef[i] * ((x[i] - model.mean[i]) / model.std[i]);
+      return 1 / (1 + Math.exp(-z));
+    }
+    const { xf, F, TH, L, R, V, roots, nt } = p;
+    for (let i = 0; i < xf.length; i++) xf[i] = Math.fround(x[i]);
+    let s = 0;
+    if (p.lt) {
+      for (let t = 0; t < nt; t++) { let n = roots[t]; while (F[n] >= 0) n = xf[F[n]] < TH[n] ? L[n] : R[n]; s += V[n]; }
+      return 1 / (1 + Math.exp(-(p.base + s)));
+    }
+    for (let t = 0; t < nt; t++) { let n = roots[t]; while (F[n] >= 0) n = xf[F[n]] <= TH[n] ? L[n] : R[n]; s += V[n]; }
+    return s / nt;
+  }
+
+  // Feature order used by classify's scratch buffer; models list any subset in any order.
+  const FEATURE_CODES = ['dNBR', 'postNBR', 'preNBR', 'dNBR2'];
 
   function computeFeatures(pre, post, i) {
     const preNBR = pre.nbr[i], postNBR = post.nbr[i];
     return { preNBR, postNBR, dNBR: preNBR - postNBR, dNBR2: pre.nbr2[i] - post.nbr2[i] };
   }
 
-  function classify(grid, pre, post, model, opts) {
+  // Yields to the UI every CHUNK pixels and logs progress every 10%, so big runs and
+  // tree models don't freeze the page.
+  async function classify(grid, pre, post, model, opts, log = () => {}, signal) {
+    prepareModel(model);
     const n = grid.w * grid.h;
     const cls = new Uint8Array(n);
     const dnbr = new Float32Array(n).fill(NaN);
+    const codes = model.features.map((k) => FEATURE_CODES.indexOf(k));
+    const all = new Float64Array(4), x = new Float64Array(codes.length), thr = model.threshold ?? 0.5;
+    const CHUNK = 1 << 18;
+    let nextPct = 10, tick = performance.now();
     for (let i = 0; i < n; i++) {
+      if ((i & (CHUNK - 1)) === 0 && i) {
+        const pct = (100 * i) / n;
+        if (pct >= nextPct) { log(`  classified ${Math.floor(pct)}%`); nextPct = Math.floor(pct / 10) * 10 + 10; }
+        if (performance.now() - tick > 40) { await sleep0(); signal?.throwIfAborted?.(); tick = performance.now(); }
+      }
       if (!grid.aoi[i]) continue;
       if (!pre.filled[i] || !post.filled[i]) {
         // prefer the post-fire reason; it's the image people expect to see clearly
         cls[i] = !post.filled[i] ? post.reason[i] : pre.reason[i];
         continue;
       }
-      const f = computeFeatures(pre, post, i);
-      dnbr[i] = f.dNBR;
+      // same arithmetic as computeFeatures, without allocating per pixel
+      const preNBR = pre.nbr[i], postNBR = post.nbr[i];
+      all[0] = preNBR - postNBR; all[1] = postNBR; all[2] = preNBR; all[3] = pre.nbr2[i] - post.nbr2[i];
+      dnbr[i] = all[0];
       if (pre.scl[i] === SCL.WATER || post.scl[i] === SCL.WATER) { cls[i] = C.WATER; continue; }
-      cls[i] = predictProba(model, featureVector(model.features, f)) >= model.threshold ? C.BURNED : C.UNBURNED;
+      for (let k = 0; k < codes.length; k++) x[k] = all[codes[k]];
+      cls[i] = predictProba(model, x) >= thr ? C.BURNED : C.UNBURNED;
     }
     if (opts.smooth) majority(cls, grid.w, grid.h);
     return { cls, dnbr };
@@ -746,7 +844,7 @@
     // 4-5. NBR, dNBR, classify
     log('Computing dNBR and classifying pixels…');
     await sleep0();
-    const { cls, dnbr } = classify(grid, pre, post, model, opts);
+    const { cls, dnbr } = await classify(grid, pre, post, model, opts, log, signal);
     const stats = summarize(grid, cls);
     log(`Done: ${Math.round(stats.burnedHa).toLocaleString()} ha burned · ${stats.obscuredPct.toFixed(1)}% too obscured to judge`);
     patchCache.clear(); levelCache.clear(); tiffCache.clear();
@@ -945,7 +1043,7 @@
 
   global.BurnScan = {
     run, renderLayer, makeLookup, exportGeoTIFF, writeGeoTIFF, mgrsTile, listScenes,
-    computeFeatures, predictProba, dnbrColor,
+    computeFeatures, predictProba, prepareModel, MODEL_TYPES, FEATURE_CODES, dnbrColor,
     C, CLASS_NAMES, CLASS_RGBA, BURN_FILL, BURN_EDGE, DNBR_STOPS, DEFAULTS, PIXEL_HA, MAX_AREA_KM2,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
