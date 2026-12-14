@@ -1,0 +1,70 @@
+[
+ {
+  "name": "Kalimantan Tengah 2019 hotspot cluster",
+  "province": "Kalimantan Tengah",
+  "bbox": [
+   114.01,
+   -3.35,
+   114.41,
+   -2.95
+  ],
+  "area_km2": 1966,
+  "before": "2019-08-31",
+  "after": "2019-11-15",
+  "n_hotspots": 12048,
+  "first_hotspot": "2019-07-01",
+  "last_hotspot": "2019-11-30",
+  "seed_cell_hotspots": 6599
+ },
+ {
+  "name": "Sumatera Selatan 2019 hotspot cluster",
+  "province": "Sumatera Selatan",
+  "bbox": [
+   103.75,
+   -2.05,
+   104.15,
+   -1.65
+  ],
+  "area_km2": 1968,
+  "before": "2019-08-15",
+  "after": "2019-10-20",
+  "n_hotspots": 19420,
+  "first_hotspot": "2019-07-05",
+  "last_hotspot": "2019-11-28",
+  "seed_cell_hotspots": 3713
+ },
+ {
+  "name": "Kalimantan Barat 2019 hotspot cluster",
+  "province": "Kalimantan Barat",
+  "bbox": [
+   109.95,
+   -2.05,
+   110.35,
+   -1.65
+  ],
+  "area_km2": 1968,
+  "before": "2019-08-10",
+  "after": "2019-09-27",
+  "n_hotspots": 10922,
+  "first_hotspot": "2019-07-09",
+  "last_hotspot": "2019-11-12",
+  "seed_cell_hotspots": 2417
+ },
+ {
+  "name": "Kalimantan Selatan 2019 hotspot cluster",
+  "province": "Kalimantan Selatan",
+  "bbox": [
+   114.75,
+   -2.75,
+   115.15,
+   -2.35
+  ],
+  "area_km2": 1967,
+  "before": "2019-08-01",
+  "after": "2019-11-15",
+  "n_hotspots": 7622,
+  "first_hotspot": "2019-07-05",
+  "last_hotspot": "2019-11-30",
+  "seed_cell_hotspots": 1164
+ }
+]

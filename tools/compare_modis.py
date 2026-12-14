@@ -9,6 +9,10 @@ least 50% of its valid (judged: burned or unburned) area is burned; cells with u
 their area inside the AOI or no valid pixels are left out. MCD64A1 counts a cell as burned when
 Burn_Date (day of year) falls between the run's before and after dates in any monthly granule
 (Planetary Computer collection modis-64A1-061). Writes modis_comparison.json next to the run.
+
+For 2019 and 2023 runs, the Gaveau et al. annual map (our training/test reference) is aggregated
+the same way (a cell is Gaveau-burned when >= 50% of its valid pixels are burned at any time in the
+year) and both maps are scored against it. It is annual, so burns outside the window count too.
 """
 from __future__ import annotations
 
@@ -21,6 +25,8 @@ import numpy as np
 import rasterio
 from pyproj import Transformer
 
+ROOT = Path(__file__).resolve().parent.parent
+GAVEAU = ROOT / "data" / "gaveau" / "IDN_BurnedAreaAnnual_{y}_TTM.tif"
 SINU = "+proj=sinu +lon_0=0 +x_0=0 +y_0=0 +R=6371007.181 +units=m +no_defs"
 
 
@@ -32,6 +38,30 @@ def modis_items(bbox, start, end):
     items = list(cat.search(collections=["modis-64A1-061"], bbox=bbox,
                             datetime=f"{m0.isoformat()}/{end.isoformat()}").items())
     return [pc.sign(i) for i in items]
+
+
+def gaveau_at(year, xs, ys, crs):
+    """Gaveau value (0/1/2+) at each pixel centre, nearest neighbour; None if the year isn't available."""
+    path = Path(str(GAVEAU).format(y=year))
+    if not path.exists():
+        return None
+    from rasterio.windows import from_bounds
+    lon, lat = Transformer.from_crs(crs, "EPSG:4326", always_xy=True).transform(xs, ys)
+    lon, lat = np.asarray(lon), np.asarray(lat)
+    with rasterio.open(path) as ds:
+        win = from_bounds(lon.min() - 0.01, lat.min() - 0.01, lon.max() + 0.01, lat.max() + 0.01, ds.transform)
+        win = win.round_offsets().round_lengths()
+        a = ds.read(1, window=win)
+        t = ds.window_transform(win)
+    r = np.clip(np.floor((lat - t.f) / t.e).astype(np.int64), 0, a.shape[0] - 1)
+    q = np.clip(np.floor((lon - t.c) / t.a).astype(np.int64), 0, a.shape[1] - 1)
+    return a[r, q]
+
+
+def scores(o, m):
+    tp, fp, fn, tn = int((o & m).sum()), int((o & ~m).sum()), int((~o & m).sum()), int((~o & ~m).sum())
+    return dict(tp=tp, fp=fp, fn=fn, tn=tn, agreement=(tp + tn) / max(1, tp + fp + fn + tn),
+                iou_burned=tp / max(1, tp + fp + fn), f1_burned=2 * tp / max(1, 2 * tp + fp + fn))
 
 
 def main():
@@ -92,14 +122,20 @@ def main():
             modis[uk[inwin]] = True
     both = use & modis_valid
     o, m = ours[both], modis[both]
-    tp, fp, fn, tn = int((o & m).sum()), int((o & ~m).sum()), int((~o & m).sum()), int((~o & ~m).sum())
+    sc = scores(o, m)
+    tp, fp, fn = sc["tp"], sc["fp"], sc["fn"]
     cell_ha = cell * cell / 1e4
     out = dict(run=run.name, before=st["before"], after=st["after"], modis_months_found=months,
                modis_months_missing=missing, cells_compared=int(both.sum()), cell_ha=cell_ha,
                ours_burned_ha_20m=st["stats"]["burnedHa"], ours_burned_cells_ha=float(o.sum() * cell_ha),
-               modis_burned_cells_ha=float(m.sum() * cell_ha), tp=tp, fp=fp, fn=fn, tn=tn,
-               agreement=(tp + tn) / max(1, tp + fp + fn + tn), iou_burned=tp / max(1, tp + fp + fn),
+               modis_burned_cells_ha=float(m.sum() * cell_ha), **sc,
                ours_share_of_modis_burned=tp / max(1, tp + fn), modis_share_of_ours_burned=tp / max(1, tp + fp))
+    g = gaveau_at(before.year, xs.ravel(), ys.ravel(), crs) if before.year == after.year else None
+    if g is not None:
+        n_g = np.bincount(key, weights=valid & (g >= 1), minlength=nk)
+        gav = (use & (n_g >= 0.5 * n_valid))[both]
+        out["gaveau_annual"] = dict(burned_cells_ha=float(gav.sum() * cell_ha),
+                                    ours_vs_gaveau=scores(o, gav), modis_vs_gaveau=scores(m, gav))
     (run / "modis_comparison.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps({k: v for k, v in out.items() if k not in ("modis_months_found",)}, indent=1))
 

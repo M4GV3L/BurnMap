@@ -1,0 +1,12 @@
+{
+ "run": "aoi2026_kalimantan_selatan_starter",
+ "before": "2026-07-23",
+ "after": "2026-10-24",
+ "burned_ha": 20151.88,
+ "obscured_pct": 72.32414468867113,
+ "hotspots_in_aoi": 6245,
+ "hotspots_on_judged": 2168,
+ "hotspot_hit_375m_all": 0.555004003202562,
+ "hotspot_hit_375m_judged": 0.922509225092251,
+ "burned_within_1km": 0.6985988404059572
+}

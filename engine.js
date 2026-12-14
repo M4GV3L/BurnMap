@@ -1,5 +1,5 @@
 /*
- * BurnScan engine — Sentinel-2 burn-scar mapping, entirely in the browser.
+ * BurnMap engine (global name window.BurnScan kept for compatibility) — Sentinel-2 burn-scar mapping, entirely in the browser.
  *
  * Pipeline
  *   1. AOI polygon (lon/lat)  -> candidate MGRS tiles

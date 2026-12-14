@@ -1,0 +1,12 @@
+{
+ "run": "aoi2026_kalimantan_barat_trained",
+ "before": "2026-08-29",
+ "after": "2026-10-29",
+ "burned_ha": 24781.48,
+ "obscured_pct": 42.329935569142634,
+ "hotspots_in_aoi": 14810,
+ "hotspots_on_judged": 6733,
+ "hotspot_hit_375m_all": 0.8254557731262661,
+ "hotspot_hit_375m_judged": 0.9811376800831725,
+ "burned_within_1km": 0.9666541304232031
+}

@@ -1,0 +1,162 @@
+{
+  "name": "Kalimantan Barat 2026 hotspot cluster",
+  "before": "2026-08-29",
+  "after": "2026-10-29",
+  "aoi": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          110.55,
+          -3.05
+        ],
+        [
+          110.55,
+          -2.65
+        ],
+        [
+          110.95,
+          -2.65
+        ],
+        [
+          110.95,
+          -3.05
+        ]
+      ]
+    ]
+  },
+  "tiles": [
+    "49MDS",
+    "49MDT"
+  ],
+  "grid": {
+    "epsg": 32749,
+    "x0": 449960.0,
+    "y0": 9707100.0,
+    "w": 2225,
+    "h": 2212,
+    "res": 20.0,
+    "aoiPixels": 4913329
+  },
+  "stats": {
+    "counts": [
+      0,
+      1659334,
+      619537,
+      2079701,
+      108,
+      0,
+      554649,
+      0
+    ],
+    "resolution": 20.0,
+    "aoiHa": 196533.16,
+    "burnedHa": 24781.48,
+    "burnedAcres": 61236.370323623996,
+    "judgedHa": 91154.84,
+    "waterHa": 22185.96,
+    "obscuredHa": 83192.36,
+    "obscuredPct": 42.329935569142634,
+    "cloudPct": 42.327737466796954,
+    "smokePct": 0.002198102345680495,
+    "nodataPct": 0.0,
+    "burnedPctOfJudged": 27.18613734608058,
+    "severityHa": {
+      "high": 12904.76,
+      "mod_high": 8921.32,
+      "mod_low": 2290.12,
+      "low": 620.96,
+      "below_0.10": 44.32
+    }
+  },
+  "classes": [
+    "outside",
+    "unburned",
+    "burned",
+    "cloud / shadow",
+    "smoke / haze",
+    "no usable imagery",
+    "water",
+    "snow / ice"
+  ],
+  "scenes": {
+    "pre": [
+      {
+        "id": "S2B_49MDS_20260828_0_L2A",
+        "date": "2026-08-28",
+        "cloud": 33.0933,
+        "pixels": 1290878
+      },
+      {
+        "id": "S2B_49MDT_20260828_0_L2A",
+        "date": "2026-08-28",
+        "cloud": 49.962148,
+        "pixels": 101186
+      },
+      {
+        "id": "S2C_49MDT_20260823_0_L2A",
+        "date": "2026-08-23",
+        "cloud": 85.960323,
+        "pixels": 74979
+      },
+      {
+        "id": "S2B_49MDS_20260818_1_L2A",
+        "date": "2026-08-18",
+        "cloud": 17.414908,
+        "pixels": 2092500
+      },
+      {
+        "id": "S2B_49MDT_20260818_1_L2A",
+        "date": "2026-08-18",
+        "cloud": 17.300987,
+        "pixels": 332030
+      },
+      {
+        "id": "S2A_49MDS_20260815_2_L2A",
+        "date": "2026-08-15",
+        "cloud": 30.139163,
+        "pixels": 214936
+      },
+      {
+        "id": "S2A_49MDT_20260815_0_L2A",
+        "date": "2026-08-15",
+        "cloud": 57.63616,
+        "pixels": 33425
+      },
+      {
+        "id": "S2C_49MDS_20260813_0_L2A",
+        "date": "2026-08-13",
+        "cloud": 77.520412,
+        "pixels": 6099
+      }
+    ],
+    "post": [
+      {
+        "id": "S2C_49MDS_20261101_0_L2A",
+        "date": "2026-11-01",
+        "cloud": 22.182107,
+        "pixels": 2745013
+      },
+      {
+        "id": "S2C_49MDT_20261101_0_L2A",
+        "date": "2026-11-01",
+        "cloud": 26.305518,
+        "pixels": 660158
+      }
+    ]
+  },
+  "options": {
+    "window_days": 20,
+    "max_scenes": 4,
+    "max_cloud": 95,
+    "aot_threshold": 0.6,
+    "cloud_buffer": 2,
+    "smooth": true,
+    "aot_mode": "nearest"
+  },
+  "model": {
+    "name": "idn-logreg-v1",
+    "provenance": "Trained on Indonesian burns: 45 fires from the Gaveau et al. burned-area maps (2019 + 2023, CC BY 4.0), dated with NASA FIRMS VIIRS. Grouped CV (2019) F1 0.82, IoU 0.70; held-out 2023 test F1 0.92, IoU 0.85. Threshold 0.70. Trained 2026-12-14."
+  },
+  "runtime_s": 0.8
+}

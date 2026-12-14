@@ -1,5 +1,5 @@
 {
-  "name": "burnscan",
+  "name": "burnmap",
   "version": "1.0.0",
   "description": "Sentinel-2 burn-scar mapper (libraries are bundled in lib/; npm install is only needed to refresh them)",
   "scripts": {

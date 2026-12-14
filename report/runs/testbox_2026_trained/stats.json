@@ -1,0 +1,162 @@
+{
+  "name": "Central Kalimantan test box (2026)",
+  "before": "2026-07-31",
+  "after": "2026-10-01",
+  "aoi": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          114.79,
+          -2.83
+        ],
+        [
+          114.79,
+          -2.67
+        ],
+        [
+          114.93,
+          -2.67
+        ],
+        [
+          114.93,
+          -2.83
+        ]
+      ]
+    ]
+  },
+  "tiles": [
+    "50MKB",
+    "50MKC"
+  ],
+  "grid": {
+    "epsg": 32750,
+    "x0": 254280.0,
+    "y0": 9704700.0,
+    "w": 781,
+    "h": 887,
+    "res": 20.0,
+    "aoiPixels": 688835
+  },
+  "stats": {
+    "counts": [
+      0,
+      577228,
+      108749,
+      8,
+      0,
+      0,
+      2850,
+      0
+    ],
+    "resolution": 20.0,
+    "aoiHa": 27553.4,
+    "burnedHa": 4349.96,
+    "burnedAcres": 10748.985187848,
+    "judgedHa": 27439.08,
+    "waterHa": 114.0,
+    "obscuredHa": 0.32,
+    "obscuredPct": 0.0011613811725594662,
+    "cloudPct": 0.0011613811725594662,
+    "smokePct": 0.0,
+    "nodataPct": 0.0,
+    "burnedPctOfJudged": 15.853155426493892,
+    "severityHa": {
+      "high": 964.72,
+      "mod_high": 1687.68,
+      "mod_low": 1229.96,
+      "low": 371.2,
+      "below_0.10": 96.4
+    }
+  },
+  "classes": [
+    "outside",
+    "unburned",
+    "burned",
+    "cloud / shadow",
+    "smoke / haze",
+    "no usable imagery",
+    "water",
+    "snow / ice"
+  ],
+  "scenes": {
+    "pre": [
+      {
+        "id": "S2C_50MKB_20260728_0_L2A",
+        "date": "2026-07-28",
+        "cloud": 48.980448,
+        "pixels": 308544
+      },
+      {
+        "id": "S2C_50MKC_20260728_0_L2A",
+        "date": "2026-07-28",
+        "cloud": 50.520611,
+        "pixels": 146163
+      },
+      {
+        "id": "S2B_50MKB_20260723_0_L2A",
+        "date": "2026-07-23",
+        "cloud": 37.716138,
+        "pixels": 26866
+      },
+      {
+        "id": "S2B_50MKC_20260723_0_L2A",
+        "date": "2026-07-23",
+        "cloud": 59.969246,
+        "pixels": 16774
+      },
+      {
+        "id": "S2A_50MKB_20260720_1_L2A",
+        "date": "2026-07-20",
+        "cloud": 0.000381,
+        "pixels": 31754
+      },
+      {
+        "id": "S2A_50MKC_20260720_1_L2A",
+        "date": "2026-07-20",
+        "cloud": 9.454013,
+        "pixels": 91895
+      },
+      {
+        "id": "S2C_50MKB_20260718_0_L2A",
+        "date": "2026-07-18",
+        "cloud": 2.360589,
+        "pixels": 66774
+      },
+      {
+        "id": "S2C_50MKC_20260718_0_L2A",
+        "date": "2026-07-18",
+        "cloud": 10.536694,
+        "pixels": 65
+      }
+    ],
+    "post": [
+      {
+        "id": "S2B_50MKB_20261001_0_L2A",
+        "date": "2026-10-01",
+        "cloud": 11.144356,
+        "pixels": 506906
+      },
+      {
+        "id": "S2B_50MKC_20261001_0_L2A",
+        "date": "2026-10-01",
+        "cloud": 49.364877,
+        "pixels": 181921
+      }
+    ]
+  },
+  "options": {
+    "window_days": 20,
+    "max_scenes": 4,
+    "max_cloud": 95,
+    "aot_threshold": 0.6,
+    "cloud_buffer": 2,
+    "smooth": true,
+    "aot_mode": "nearest"
+  },
+  "model": {
+    "name": "idn-logreg-v1",
+    "provenance": "Trained on Indonesian burns: 45 fires from the Gaveau et al. burned-area maps (2019 + 2023, CC BY 4.0), dated with NASA FIRMS VIIRS. Grouped CV (2019) F1 0.82, IoU 0.70; held-out 2023 test F1 0.92, IoU 0.85. Threshold 0.70. Trained 2026-12-14."
+  },
+  "runtime_s": 0.2
+}

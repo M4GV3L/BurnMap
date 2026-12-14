@@ -1,0 +1,12 @@
+{
+ "run": "aoi2026_sumatera_selatan_trained",
+ "before": "2026-09-11",
+ "after": "2026-10-27",
+ "burned_ha": 10533.52,
+ "obscured_pct": 67.16659542669957,
+ "hotspots_in_aoi": 15384,
+ "hotspots_on_judged": 3452,
+ "hotspot_hit_375m_all": 0.5981539261570463,
+ "hotspot_hit_375m_judged": 0.9872537659327926,
+ "burned_within_1km": 0.9332606763930765
+}

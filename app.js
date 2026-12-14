@@ -1,19 +1,25 @@
-/* BurnScan UI */
+/* BurnMap UI (internal names such as window.BurnScan are unchanged) */
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
   const B = window.BurnScan;
   const C = B.C;
 
+  // group: idn2026 / idn (the training region) / outside (not Indonesia: the trained model was never fitted there)
+  const PRESET_GROUPS = { idn2026: 'Indonesia 2026 (no ground truth)', idn: 'Indonesia 2019 & 2023', outside: 'Outside the training region (US / Canada)' };
   const PRESETS = [
-    { name: 'Central Kalimantan test box (2026)', bbox: [114.79, -2.83, 114.93, -2.67], before: '2026-07-31', after: '2026-10-01', note: '2026 test AOI (~277 km² peatland, former Mega Rice Project canals); runs at 20 m. No ground truth: qualitative and FIRMS checks only' },
-    { name: 'Central Kalimantan peatlands, Indonesia (2019 haze season) — ~197,000 km²', bbox: [111.5, -3.6, 115.5, 0.4], before: '2019-07-31', after: '2019-10-25', note: 'Very large, crosses the equator and two UTM zones; runs at 160 m. Expect heavy cloud & smoke' },
-    { name: 'Ogan Komering Ilir peat fires, South Sumatra (2023)', bbox: [105.2, -3.6, 106.0, -2.9], before: '2023-07-31', after: '2023-10-31', note: 'Peatland fires; runs at 40 m' },
-    { name: 'Eaton Fire, California (Jan 2025)', bbox: [-118.19, 34.15, -118.01, 34.26], before: '2025-01-06', after: '2025-01-14', note: 'Official: 14,021 ac / 5,674 ha' },
-    { name: 'Palisades Fire, California (Jan 2025)', bbox: [-118.73, 34.02, -118.48, 34.15], before: '2025-01-06', after: '2025-01-14', note: 'Official: 23,448 ac / 9,489 ha' },
-    { name: 'Lahaina Fire, Hawaiʻi (Aug 2023)', bbox: [-156.70, 20.86, -156.63, 20.91], before: '2023-08-07', after: '2023-08-12', note: 'Official: ~2,170 ac / ~880 ha; frequent cloud' },
-    { name: 'Jasper Fire, Alberta (Jul 2024)', bbox: [-118.25, 52.55, -117.75, 52.95], before: '2024-07-21', after: '2024-08-10', note: 'Official: ~32,700 ha' },
-    { name: 'Park Fire, California (Jul 2024) — large', bbox: [-122.05, 39.70, -121.30, 40.45], before: '2024-07-23', after: '2024-08-20', note: 'Official: 429,603 ac / ~173,900 ha; slow (big area)' },
+    { group: 'idn2026', name: 'Central Kalimantan test box (2026)', bbox: [114.79, -2.83, 114.93, -2.67], before: '2026-07-31', after: '2026-10-01', note: '2026 test AOI (~277 km² peatland, former Mega Rice Project canals); runs at 20 m. No ground truth: qualitative and FIRMS checks only' },
+    { group: 'idn2026', name: 'Central Kalimantan 2026 hotspot cluster', bbox: [113.59, -2.45, 113.99, -2.05], before: '2026-08-17', after: '2026-10-12', note: '~1,968 km² box where VIIRS hotspots cluster (20,906 Jul–Nov 2026); dates from hotspot timing; 20 m; expect heavy cloud/haze (~78% obscured in our run). No ground truth' },
+    { group: 'idn2026', name: 'West Kalimantan 2026 hotspot cluster', bbox: [110.55, -3.05, 110.95, -2.65], before: '2026-08-29', after: '2026-10-29', note: '~1,967 km² box where VIIRS hotspots cluster (16,172 Jul–Nov 2026); dates from hotspot timing; 20 m; ~42% obscured in our run. No ground truth' },
+    { group: 'idn2026', name: 'South Kalimantan 2026 hotspot cluster', bbox: [114.95, -3.25, 115.35, -2.85], before: '2026-07-23', after: '2026-10-24', note: '~1,967 km² box where VIIRS hotspots cluster (7,234 Jul–Nov 2026); dates from hotspot timing; 20 m; expect heavy cloud/haze (~72% obscured in our run). No ground truth' },
+    { group: 'idn2026', name: 'South Sumatra 2026 hotspot cluster', bbox: [105.05, -3.55, 105.45, -3.15], before: '2026-09-11', after: '2026-10-27', note: '~1,966 km² box where VIIRS hotspots cluster (16,967 Jul–Nov 2026); dates from hotspot timing; 20 m; expect heavy cloud/haze (~67% obscured in our run). No ground truth' },
+    { group: 'idn', name: 'Central Kalimantan peatlands, Indonesia (2019 haze season) — ~197,000 km²', bbox: [111.5, -3.6, 115.5, 0.4], before: '2019-07-31', after: '2019-10-25', note: 'Very large, crosses the equator and two UTM zones; runs at 160 m. Expect heavy cloud & smoke' },
+    { group: 'idn', name: 'Ogan Komering Ilir peat fires, South Sumatra (2023)', bbox: [105.2, -3.6, 106.0, -2.9], before: '2023-07-31', after: '2023-10-31', note: 'Peatland fires; runs at 40 m' },
+    { group: 'outside', name: 'Eaton Fire, California (Jan 2025)', bbox: [-118.19, 34.15, -118.01, 34.26], before: '2025-01-06', after: '2025-01-14', note: 'Official: 14,021 ac / 5,674 ha' },
+    { group: 'outside', name: 'Palisades Fire, California (Jan 2025)', bbox: [-118.73, 34.02, -118.48, 34.15], before: '2025-01-06', after: '2025-01-14', note: 'Official: 23,448 ac / 9,489 ha' },
+    { group: 'outside', name: 'Lahaina Fire, Hawaiʻi (Aug 2023)', bbox: [-156.70, 20.86, -156.63, 20.91], before: '2023-08-07', after: '2023-08-12', note: 'Official: ~2,170 ac / ~880 ha; frequent cloud' },
+    { group: 'outside', name: 'Jasper Fire, Alberta (Jul 2024)', bbox: [-118.25, 52.55, -117.75, 52.95], before: '2024-07-21', after: '2024-08-10', note: 'Official: ~32,700 ha' },
+    { group: 'outside', name: 'Park Fire, California (Jul 2024) — large', bbox: [-122.05, 39.70, -121.30, 40.45], before: '2024-07-23', after: '2024-08-20', note: 'Official: 429,603 ac / ~173,900 ha; slow (big area)' },
   ];
 
   /* ---------------------------------------------------------------- model */
@@ -114,10 +120,16 @@
     updateRunState();
   }
 
-  for (const [i, p] of PRESETS.entries()) {
-    const o = document.createElement('option');
-    o.value = i; o.textContent = p.name;
-    $('preset').appendChild(o);
+  for (const [g, label] of Object.entries(PRESET_GROUPS)) {
+    const og = document.createElement('optgroup');
+    og.label = label;
+    for (const [i, p] of PRESETS.entries()) {
+      if (p.group !== g) continue;
+      const o = document.createElement('option');
+      o.value = i; o.textContent = p.name;
+      og.appendChild(o);
+    }
+    $('preset').appendChild(og);
   }
   $('preset').onchange = (e) => {
     const p = PRESETS[e.target.value];
@@ -500,7 +512,7 @@
     a.href = URL.createObjectURL(blob); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
-  const baseName = () => `burnscan_${String(result.tile).replace(/[^\w+-]+/g, '-')}_${result.before}_${result.after}`;
+  const baseName = () => `burnmap_${String(result.tile).replace(/[^\w+-]+/g, '-')}_${result.before}_${result.after}`;
   $('dlClasses').onclick = () => download(B.exportGeoTIFF(result, 'classes'), baseName() + '_classes.tif');
   $('dlDnbr').onclick = () => download(B.exportGeoTIFF(result, 'dnbr'), baseName() + '_dnbr.tif');
   $('dlJson').onclick = () => {

@@ -1,0 +1,12 @@
+{
+ "run": "testbox_2026_trained",
+ "before": "2026-07-31",
+ "after": "2026-10-01",
+ "burned_ha": 4349.96,
+ "obscured_pct": 0.0011613811725594662,
+ "hotspots_in_aoi": 473,
+ "hotspots_on_judged": 470,
+ "hotspot_hit_375m_all": 1.0,
+ "hotspot_hit_375m_judged": 1.0,
+ "burned_within_1km": 0.9254889700135174
+}

@@ -1,0 +1,12 @@
+{
+ "run": "aoi2026_kalimantan_tengah_trained",
+ "before": "2026-08-17",
+ "after": "2026-10-12",
+ "burned_ha": 2640.12,
+ "obscured_pct": 77.95979521364247,
+ "hotspots_in_aoi": 19077,
+ "hotspots_on_judged": 2640,
+ "hotspot_hit_375m_all": 0.3749541332494627,
+ "hotspot_hit_375m_judged": 0.9856060606060606,
+ "burned_within_1km": 0.9973334545399452
+}
