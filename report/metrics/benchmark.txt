@@ -1,0 +1,5 @@
+# node tests/bench.js <model> (v25.7.0, 2026-12-14); budget ~20 s, ~3 MB (size = compact model JSON)
+model.json (logistic_regression, 0.00 MB): 16M pixels in 0.9 s (17.98 Mpx/s), burned share 0.078
+starter-logreg-v1.json (logistic_regression, 0.00 MB): 16M pixels in 1.0 s (16.84 Mpx/s), burned share 0.253
+synthetic_rf.json (random_forest, 25 trees, 0.16 MB): 16M pixels in 15.5 s (1.03 Mpx/s), burned share 0.211
+synthetic_xgb.json (gradient_boosted_trees, 40 trees, 0.03 MB): 16M pixels in 9.6 s (1.66 Mpx/s), burned share 0.210

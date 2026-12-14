@@ -7,7 +7,8 @@ require(path.join(__dirname, '..', 'engine.js'));
 const B = globalThis.BurnScan;
 const file = process.argv[2] || path.join(__dirname, '..', 'model.json');
 const N = +(process.argv[3] || 16e6);
-const m = JSON.parse(fs.readFileSync(file, 'utf8'));
+const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+const m = raw.model && raw.X ? raw.model : raw; // a test fixture wraps the model
 B.prepareModel(m);
 // realistic-ish NBR inputs: a pool of 65,536 random pre/post NBR pairs, cycled
 const P = 1 << 16, preN = new Float32Array(P), postN = new Float32Array(P), pre2 = new Float32Array(P), post2 = new Float32Array(P);
@@ -31,6 +32,6 @@ for (let i = 0; i < N; i++) {
   if (B.predictProba(m, x) >= thr) burned++;
 }
 const s = Number(process.hrtime.bigint() - t0) / 1e9;
-const kb = fs.statSync(file).size / 1e6;
+const kb = Buffer.byteLength(JSON.stringify(m)) / 1e6; // compact model JSON, as shipped
 console.log(`${path.basename(file)} (${m.type}${m.trees ? `, ${m.trees.length} trees` : ''}, ${kb.toFixed(2)} MB): ` +
   `${(N / 1e6).toFixed(0)}M pixels in ${s.toFixed(1)} s (${(N / s / 1e6).toFixed(2)} Mpx/s), burned share ${(burned / N).toFixed(3)}`);

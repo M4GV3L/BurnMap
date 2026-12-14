@@ -1,11 +1,1 @@
-{
-  "name": "starter-logreg-v1",
-  "type": "logistic_regression",
-  "provenance": "STARTER model: hand-calibrated so the decision boundary sits near the USGS low-severity dNBR threshold (~0.10, Key & Benson 2006), tightened for healthy post-fire vegetation and helped by the SWIR NBR2 change. It has NOT been fit to labelled data. Run train/train.py on real fire perimeters to replace it.",
-  "features": ["dNBR", "postNBR", "preNBR", "dNBR2"],
-  "mean": [0, 0, 0, 0],
-  "std": [1, 1, 1, 1],
-  "coef": [28.0, -3.0, 0.0, 8.0],
-  "intercept": -2.14,
-  "threshold": 0.5
-}
+{"name":"idn-logreg-v1","provenance":"Trained on Indonesian burns: 45 fires from the Gaveau et al. burned-area maps (2019 + 2023, CC BY 4.0), dated with NASA FIRMS VIIRS. Grouped CV (2019) F1 0.82, IoU 0.70; held-out 2023 test F1 0.92, IoU 0.85. Threshold 0.70. Trained 2026-12-14.","type":"logistic_regression","features":["dNBR","postNBR","preNBR","dNBR2"],"mean":[0.25700401742570844,0.22667744571762627,0.4836814631479737,0.09703291348643696],"std":[0.3131788565156676,0.346207130565097,0.20467650653010133,0.12158945913366948],"coef":[2.2263576591218923,-2.313586831543341,-0.5068100504095121,1.4829514138008368],"intercept":-1.1191732634450382,"threshold":0.7}

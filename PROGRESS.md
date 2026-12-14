@@ -12,11 +12,15 @@
 - **Phase 2 (labelled fires):** 30 fires for 2019 (CV/selection, 17.8k ha) and 15 for 2023 (one-shot test, 13.6k ha), each ≥70% clear in the pre composite and FIRMS-dated. List: `report/fires_summary.csv`; map: `report/fires_overview.png` (`tools/fires_report.py`). Per-fire features cached in `data/cache/fires/`.
   - 2019: Kalimantan Selatan 8, Kalimantan Tengah 5, Kalimantan Barat 5, Riau 4, Jambi 3, Jawa Timur 3, Kalimantan Timur 1, Sumatera Selatan 1. Cloud/haze drops: 164; pipeline errors: 2.
   - 2023: Kalimantan Tengah 3, Kalimantan Selatan 3, Kalimantan Barat 2, one each in Kalimantan Timur, Sumatera Selatan, Riau, Papua Selatan, Sulawesi Tengah, Jawa Timur, Lampung. Cloud/haze drops: 10.
+- **Phase 3 (training):** 2019 grouped 5-fold CV (30 fires, 219k burned + 2.11M unburned labelled px), probability threshold chosen on pooled out-of-fold smoothed F1. **Selected logistic regression** (C = 0.1, threshold 0.70): pooled CV F1 0.824 / IoU 0.701 vs best dNBR threshold 0.801 / 0.668 (+0.023 F1). RF (25 trees, depth 8) 0.812, XGBoost (50 trees, depth 3) 0.821; the over-budget references (RF 60×d12: 0.810, XGB 300×d6: 0.808) are no better. Extra features preNBR2/postNBR2 gain ≤ 0.001 F1 (`cv_2019_*_extra`): not adopted, engine.js unchanged. CV + selection committed (6de189e) before the 2023 test.
+  - **One-shot 2023 test** (15 fires): logreg F1 0.921 / IoU 0.854 (P 0.910, R 0.932); best dNBR threshold 0.895 / 0.810; starter 0.728 / 0.572; dNBR 0.10 0.740 / 0.587; RF 0.915 / 0.843; XGB 0.915 / 0.844. 2023 scores are higher than CV for every model, including the baselines, so the 2023 fires are easier (larger, cleaner scars), not a sign of leakage.
+  - **Final model** retrained on 2019 + 2023 → `model.json` / `model.js` / `models/idn-logreg-v1.json` (668 bytes). Export check max |Δp| = 0.
+- **Phase 4 (browser parity):** RF/XGB evaluators were built and tested (synthetic fixtures) even though logreg shipped. `node --test tests/*.test.js`: 7/7 pass; shipped model 8,000 vectors, 100% label agreement, max |Δp| 2.2e-16. Benchmark (`report/metrics/benchmark.txt`): shipped model 16M px in 0.9 s; RF 25 trees 15.5 s; XGB 40 trees 9.6 s.
 
 ## Next
 
 - Open check: confirm the engine.js AOT fix in the browser on an AOI that actually has smoke (compare with `tools/run_aoi.py`); and the team can reload the app and rerun the test box (expect 12,362 ha again).
-- Phase 3: `train/train.py cv` → `select` → `test` (once) → `final`.
+- Phase 5: score reference points, MODIS comparisons, 2026 AOIs with the trained model, side-by-side PNG, FIRMS plausibility.
 
 ## Phase 2 data facts
 
