@@ -236,7 +236,7 @@ figcaption b { color: var(--ink); }
 table.data { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 table.data th { text-align: left; font-size: 12px; font-weight: 700; color: var(--ink); padding: 0 8px 6px 0; border-bottom: 2px solid var(--ink); }
 table.data td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--rule); vertical-align: middle; }
-table.data .r { text-align: right; padding-right: 0; }
+table.data .r { text-align: right; padding-right: 0; padding-left: 12px; }
 table.data td:first-child { color: var(--muted); }
 table.data td.k { color: var(--ink); }
 table.sev td:first-child { color: var(--ink); white-space: nowrap; }
@@ -339,10 +339,13 @@ table.sev tr:hover td { background: var(--wash); }
   #panel { width: 100%; border-right: 0; border-top: 1px solid var(--rule); }
   .scroll { overflow: visible; padding: 18px 16px; }
   .actions { padding: 12px 16px; }
-  #mapWrap { height: 50vh; flex: none; }
-  #mapPanel { left: 8px; right: 8px; width: auto; bottom: 20px; }
+  /* map on top with the layer panel as a block under it, so the panel never hides the map */
+  #mapWrap { height: auto; flex: none; }
+  #map { position: relative; inset: auto; height: 52vh; }
+  #mapPanel { position: static; width: auto; border: 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); border-radius: 0; box-shadow: none; padding: 12px 16px; }
   .coords { display: none; }
-  .run-title { left: 52px; right: 8px; max-width: none; }
+  .run-title { left: 52px; right: 60px; max-width: none; padding: 6px 10px; }
+  .run-title b { font-size: 14.5px; }
   .run-title .rt-meta { display: none; }
   .hint-chip { font-size: 13px; white-space: normal; text-align: center; width: max-content; max-width: 86%; }
 }
@@ -374,14 +377,15 @@ article.paper figcaption { font-size: 13.5px; }
 article.paper table.data { font-size: 14px; margin: 6px 0 4px; }
 article.paper table.data td:first-child { color: var(--ink); }
 article.paper table.data tr.best td { font-weight: 700; }
-article.paper .source { font-size: 13px; color: var(--muted); margin: 6px 0 0; font-family: var(--sans); }
+article.paper .source { font-size: 13px; color: var(--muted); margin: 6px 0 16px; font-family: var(--sans); }
 article.paper p.kicker { font: 700 12.5px/1.4 var(--sans); letter-spacing: .06em; color: var(--crimson); margin: 0 0 6px; }
 article.paper p.crumbs { font: 600 13px/1.4 var(--sans); margin: 0 0 10px; }
 article.paper p.byline { font: 14px/1.5 var(--sans); color: var(--muted); }
 article.paper p.reviewed { font: 14px/1.5 var(--sans); }
 .table-scroll { overflow-x: auto; }
 @media (max-width: 860px) {
-  .doc-wrap { grid-template-columns: 1fr; gap: 24px; padding-top: 24px; }
+  .doc-wrap { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-top: 24px; } /* minmax: wide tables scroll inside .table-scroll, not the page */
   .toc { position: static; }
+  article.paper .table-scroll table.data { min-width: 560px; } /* scroll sideways instead of squashing columns */
   article.paper h1 { font-size: 28px; }
 }

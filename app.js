@@ -493,7 +493,11 @@
 
     drawOverlay();
     $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    map.fitBounds(lookup.bounds, { paddingTopLeft: [30, 60], paddingBottomRight: [370, 30] });
+    // desktop: keep the result clear of the title box and the layer panel (bottom right);
+    // phones: the layer panel sits under the map, so only a small margin is needed
+    const narrow = window.matchMedia('(max-width: 800px)').matches;
+    map.fitBounds(lookup.bounds, narrow ? { paddingTopLeft: [16, 56], paddingBottomRight: [16, 16] }
+      : { paddingTopLeft: [30, 60], paddingBottomRight: [370, 30] });
   }
 
   /* --------------------------------------------------------------- charts */
