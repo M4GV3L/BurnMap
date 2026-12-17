@@ -465,6 +465,8 @@
   /* ------------------------------------------------------------ compositing */
 
   const nd = (a, b) => (a + b === 0 ? 0 : (a - b) / (a + b));
+  // reflectance -> 0..255 for the false-colour display layers (gamma 0.85)
+  const stretch = (v, max) => Math.round(255 * Math.pow(Math.min(1, Math.max(0, v / max)), 0.85));
 
   /**
    * Build a clear-sky composite for one period. Scenes are visited closest-to-target
@@ -476,6 +478,10 @@
     const n = grid.w * grid.h;
     const nbr = new Float32Array(n), nbr2 = new Float32Array(n);
     const scl = new Uint8Array(n);
+    // display only (never used by the classifier): false-colour RGB per pixel,
+    // R = SWIR2 (B12), G = NIR (B8A), B = SWIR2 again on a much softer stretch (stands in for
+    // the red band, which isn't downloaded); 0,0,0 = no clear pixel
+    const rgb = new Uint8Array(3 * n);
     const filled = new Uint8Array(n);
     const reason = new Uint8Array(n).fill(C.NODATA); // why an unfilled pixel is unfilled
     let filledCount = 0;
@@ -565,6 +571,7 @@
           const r1 = Math.max(MIN_REFL, b1[k] * B1.scale + B1.offset);
           nbr[i] = nd(rn, r2); nbr2[i] = nd(r1, r2);
           scl[i] = sclW[k];
+          rgb[3 * i] = Math.max(1, stretch(r2, 0.35)); rgb[3 * i + 1] = stretch(rn, 0.60); rgb[3 * i + 2] = stretch(r2, 1.0);
           filled[i] = 1; added++;
         }
         filledCount += added;
@@ -575,7 +582,7 @@
       log(`    filled ${(100 * filledCount / grid.aoiCount).toFixed(1)}% of area so far`);
       await sleep0();
     }
-    return { nbr, nbr2, scl, filled, reason, filledCount, used };
+    return { nbr, nbr2, scl, rgb, filled, reason, filledCount, used };
   }
 
   /* ------------------------------------------------------------------ model */
@@ -855,6 +862,7 @@
       tiles: tileIds,
       before, after, options: opts,
       scenes: { pre: pre.used, post: post.used },
+      rgb: { pre: pre.rgb, post: post.rgb },
       model: { name: model.name, provenance: model.provenance },
     };
   }
@@ -949,6 +957,12 @@
       const c = cls[i];
       if (c === C.OUTSIDE) continue;
       let rgba;
+      if (layer === 'pre' || layer === 'post') {
+        const a = result.rgb?.[layer];
+        if (!a || !(a[3 * i] | a[3 * i + 1] | a[3 * i + 2])) continue; // no clear image there
+        px[4 * k] = a[3 * i]; px[4 * k + 1] = a[3 * i + 1]; px[4 * k + 2] = a[3 * i + 2]; px[4 * k + 3] = 255;
+        continue;
+      }
       if (layer === 'burn') rgba = CLASS_RGBA[c];
       else if (layer === 'mask') rgba = c === C.BURNED || c === C.UNBURNED ? [0, 0, 0, 0] : CLASS_RGBA[c];
       else if (layer === 'dnbr') {

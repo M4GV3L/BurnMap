@@ -25,9 +25,18 @@
 - **Phase 6:** presets grouped (Indonesia 2026 / Indonesia 2019 & 2023 / outside the training region), 4 new 2026 presets; BurnMap in title, header, package.json, download names; README rewritten; `report/RESULTS.md`; `tools/get_data.sh`.
 - **Phase 7:** `node --test tests/*.test.js` 7/7; `run_aoi.py --expect-ha` passes for starter (12,362) and trained (4,350); headless Edge (`tools/smoke_app.py`, Playwright installed in `.venv` only) runs the test box preset: 4,349.96 ha, no console errors (`report/figures/app_smoke.png`). AOT/smoke fix confirmed in the browser: South Kalimantan 2026 preset (8.29% smoke-masked) gives 4,795.84 ha, smoke 8.294%, cloud 64.03%, identical to Python (`report/figures/app_smoke_kalsel.png`).
 
+## Version 1.1 (branch `indonesia-model-1.1`, from `indonesia-model`)
+
+Team request (2026-12-17): less "AI-looking" UI in the style of JACC / Harvard Health pages, plus before/after imagery layers, saved preset results and tab-title progress. No change to the model or to any reported number.
+- **Redesign:** light publication style: navy masthead with Map / Method & results / Data & credits, serif headings, crimson kickers, square buttons, results written as a lead paragraph with Figure/Table captions. Google Fonts dropped (system fonts), so the site has no third-party font requests.
+- **`method.html`:** method, accuracy tables and limitations for general readers; numbers copied from `report/RESULTS.md`.
+- **Before/After layers:** `engine.js` `composite()` keeps a display-only false-colour RGB (R = B12, G = B8A, B = B12 soft stretch); `renderLayer` draws `pre`/`post`. Classification untouched: node tests 7/7, live test box still 4,349.96 ha.
+- **Saved results:** `tools/make_saved.py` runs every preset in headless Edge and stores numbers + rendered layers in `presets/`. Picking a preset shows its saved result instantly (0.06 s, also from `file://`) when model and settings match; GeoTIFF downloads need a live run.
+- **Tab title / notification:** progress % in the title while running; "Done: N ha" if the tab is in the background; optional browser notification (https/localhost only).
+
 ## Next
 
-- Push `indonesia-model` and open a PR when the team says so.
+- Push `indonesia-model` and open a PR when the team says so; then `indonesia-model-1.1`.
 - Optional (brief): precomputed FIRMS hotspot GeoJSON layer for the presets.
 
 ## Phase 2 data facts

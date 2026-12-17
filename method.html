@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Method &amp; results · BurnMap</title>
+  <meta name="description" content="How BurnMap maps burn scars in Indonesia: data, training, accuracy and limitations.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%230f2a4a'/%3E%3Cpath d='M16 5c1 4.5 6 6.5 6 12a6 6 0 0 1-12 0c0-2.6 1.3-4.4 2.6-5.6.2 2 1.2 3.1 2.4 3.6-.6-3.6.4-7.3 1-10Z' fill='%23e76624'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="doc">
+  <header class="masthead">
+    <a class="wordmark" href="index.html">BurnMap</a>
+    <span class="tagline">Burn scars from Sentinel-2 imagery</span>
+    <nav aria-label="Site">
+      <a href="index.html">Map</a>
+      <a href="method.html" aria-current="page">Method &amp; results</a>
+      <a href="method.html#credits">Data &amp; credits</a>
+    </nav>
+  </header>
+
+  <div class="doc-wrap">
+    <nav class="toc" aria-label="On this page">
+      <a href="#summary">Summary</a>
+      <a href="#how">How it works</a>
+      <a href="#model">The model</a>
+      <a href="#training">Training data</a>
+      <a href="#choice">Choosing the model</a>
+      <a href="#test">Test on 2023 fires</a>
+      <a href="#points">Reference points</a>
+      <a href="#modis">Comparison with MODIS</a>
+      <a href="#y2026">The 2026 fire season</a>
+      <a href="#outside">Outside Indonesia</a>
+      <a href="#limits">Limitations</a>
+      <hr>
+      <a href="#credits">Data &amp; credits</a>
+    </nav>
+
+    <article class="paper">
+      <p class="crumbs"><a href="index.html">BurnMap</a> › Method &amp; results</p>
+      <p class="kicker">Method &amp; results · SDG 13 Climate Action</p>
+      <h1>Mapping burn scars from Indonesia’s 2026 fire season</h1>
+      <p class="dek">BurnMap compares Sentinel-2 satellite images from before and after a fire and marks the land that burned, using a classifier trained on 45 Indonesian fires.</p>
+      <p class="byline">A student project for Mata Kuliah AI · December 2026</p>
+      <p class="reviewed">Every number on this page comes from a script in the project repository; the full tables are in <code>report/RESULTS.md</code>.</p>
+
+      <h2 id="summary">Summary</h2>
+      <ul class="highlights">
+        <li>The classifier is <b>trained on 45 Indonesian fires</b> from the Gaveau et al. burned-area maps (2019 and 2023). It replaces an untrained starter model that over-mapped burning in Kalimantan by roughly three times.</li>
+        <li>On <b>2023 fires held out from training and model choice</b> it scores <b>F1 0.921 and IoU 0.854</b>, against 0.728 / 0.572 for the starter and 0.895 / 0.810 for the best single dNBR threshold.</li>
+        <li>On <b>independent 2019 reference points</b> it reaches <b>94.7% overall accuracy</b> (weighted), about the same as the published Gaveau map (94.2%) and better than the official KLHK map (84.9%) and NASA MODIS (83.6%).</li>
+        <li>In the <b>2026 test box</b> in Central Kalimantan it maps <b>4,350 ha</b> burned, where the starter mapped 12,362 ha. 93% of that area lies within 1 km of a NASA active-fire detection, against 55% for the starter.</li>
+      </ul>
+
+      <figure>
+        <img src="report/figures/testbox_2026_starter_vs_trained.png" alt="Three maps of the 2026 test box: the starter model's burn map, the trained model's burn map, and dNBR.">
+        <figcaption><b>Figure 1.</b> The 2026 test box in Central Kalimantan. The starter model (left) marks the old Mega Rice Project canal grid and lightly dried peat as burned; the trained model (middle) follows the scars with a strong drop in vegetation health (dNBR, right).</figcaption>
+      </figure>
+
+      <h2 id="how">How it works</h2>
+      <ol>
+        <li><b>Imagery.</b> The app reads Sentinel-2 Level-2A images (20 m) straight from the public archive on Amazon Web Services, in the browser. For each date it builds a clear-sky composite: every pixel comes from the nearest pass where it is clear. Cloud, shadow and cirrus are masked using the scene classification (buffered by 40 m), and smoke where the aerosol optical thickness is above 0.6.</li>
+        <li><b>Features.</b> For each pixel it computes the Normalised Burn Ratio, NBR = (NIR − SWIR2) / (NIR + SWIR2), and NBR2 = (SWIR1 − SWIR2) / (SWIR1 + SWIR2), on both dates. The model uses four numbers: the drop in NBR (dNBR), NBR after, NBR before, and the drop in NBR2 (dNBR2).</li>
+        <li><b>Classification.</b> A logistic regression gives each pixel a probability of having burned. Pixels at 70% or more are marked burned, then a 3×3 majority filter removes isolated pixels. Water is excluded. Pixels too cloudy or smoky to judge are reported separately and never counted as unburned.</li>
+      </ol>
+
+      <h2 id="model">The model</h2>
+      <p>The model is a weighted sum of the four numbers, turned into a probability. Each number is first rescaled to “how far above or below average” it is for the training fires, so the weights can be compared directly:</p>
+      <div class="table-scroll">
+      <table class="data">
+        <thead><tr><th>Feature</th><th class="r">Weight</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td>NBR after the fire</td><td class="r">−2.31</td><td>Land that looks dead or dark afterwards is more likely burned</td></tr>
+          <tr><td>dNBR (drop in NBR)</td><td class="r">+2.23</td><td>A bigger drop is more likely a burn</td></tr>
+          <tr><td>dNBR2 (drop in NBR2)</td><td class="r">+1.48</td><td>Charring and drying support a burn</td></tr>
+          <tr><td>NBR before the fire</td><td class="r">−0.51</td><td>A small correction</td></tr>
+          <tr><td>Intercept</td><td class="r">−1.12</td><td>Starts slightly on the “not burned” side</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="source">Source: <code>model.json</code> (668 bytes). Decision threshold 0.70.</p>
+      <p>In plain words, the model mostly asks whether the land looks dead and charred now, and then whether it was alive before. The second question stops it from marking land that was always bare, such as rivers, roads and old clearings, as burned. The starter model reacted to almost any drop in greenness, so drained peat and dried fields counted as burned.</p>
+
+      <h2 id="training">Training data</h2>
+      <ul>
+        <li><b>Labels:</b> 45 burn scars of 100 to 20,000 ha from the Gaveau et al. annual burned-area maps: 30 from 2019 and 15 from 2023, mostly in Kalimantan and Sumatra.</li>
+        <li><b>Dates:</b> each scar was dated with NASA FIRMS VIIRS active fires: before = first fire detection − 3 days, after = last detection + 7 days. Scars had to be at least 70% clear in the composite.</li>
+        <li><b>Burned pixels:</b> inside the mapped scar, eroded by 60 m. <b>Unburned pixels:</b> the surrounding 2 km, excluding anything within 60 m of a burn that year or within 500 m of an active fire in the window.</li>
+      </ul>
+      <figure>
+        <img src="report/fires_overview.png" alt="Map of Indonesia with the 45 labelled fires.">
+        <figcaption><b>Figure 2.</b> The 45 labelled fires (2019 orange, 2023 green).</figcaption>
+      </figure>
+
+      <h2 id="choice">Choosing the model</h2>
+      <p>Models were compared with grouped 5-fold cross-validation on the 2019 fires only, keeping each fire in a single fold. Tree models were limited to what runs in a browser. The rule was to pick the simplest model within 0.01 F1 and IoU of the best, and the choice was fixed before the 2023 fires were used.</p>
+      <div class="table-scroll">
+      <table class="data">
+        <thead><tr><th>Model</th><th>Threshold</th><th class="r">F1</th><th class="r">IoU</th><th class="r">Precision</th><th class="r">Recall</th></tr></thead>
+        <tbody>
+          <tr><td>dNBR ≥ 0.10</td><td>dNBR 0.10</td><td class="r">0.484</td><td class="r">0.320</td><td class="r">0.325</td><td class="r">0.950</td></tr>
+          <tr><td>Starter model</td><td>p 0.50</td><td class="r">0.489</td><td class="r">0.324</td><td class="r">0.328</td><td class="r">0.958</td></tr>
+          <tr><td>Best dNBR threshold</td><td>dNBR ≈ 0.36</td><td class="r">0.801</td><td class="r">0.668</td><td class="r">0.873</td><td class="r">0.740</td></tr>
+          <tr><td>Random Forest (25 trees)</td><td>p 0.75</td><td class="r">0.812</td><td class="r">0.684</td><td class="r">0.823</td><td class="r">0.802</td></tr>
+          <tr><td>XGBoost (50 trees)</td><td>p 0.80</td><td class="r">0.821</td><td class="r">0.696</td><td class="r">0.848</td><td class="r">0.796</td></tr>
+          <tr class="best"><td>Logistic regression</td><td>p 0.70</td><td class="r">0.824</td><td class="r">0.701</td><td class="r">0.828</td><td class="r">0.820</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="source">Table 1. Cross-validation on 30 fires from 2019 (219,129 burned and 2,111,417 unburned pixels), pooled over fires. Source: <code>report/metrics/cv_2019_summary.csv</code>.</p>
+
+      <h2 id="test">Test on 2023 fires</h2>
+      <p>The 15 fires from 2023 were used once, as the test, with models fitted on 2019.</p>
+      <div class="table-scroll">
+      <table class="data">
+        <thead><tr><th>Model</th><th class="r">F1</th><th class="r">IoU</th><th class="r">Precision</th><th class="r">Recall</th><th class="r">False alarms in 2 km ring</th></tr></thead>
+        <tbody>
+          <tr><td>dNBR ≥ 0.10</td><td class="r">0.740</td><td class="r">0.587</td><td class="r">0.595</td><td class="r">0.978</td><td class="r">5,018 ha</td></tr>
+          <tr><td>Starter model</td><td class="r">0.728</td><td class="r">0.572</td><td class="r">0.578</td><td class="r">0.982</td><td class="r">5,390 ha</td></tr>
+          <tr><td>Best dNBR threshold</td><td class="r">0.895</td><td class="r">0.810</td><td class="r">0.934</td><td class="r">0.859</td><td class="r">455 ha</td></tr>
+          <tr><td>Random Forest</td><td class="r">0.915</td><td class="r">0.843</td><td class="r">0.920</td><td class="r">0.909</td><td class="r">596 ha</td></tr>
+          <tr><td>XGBoost</td><td class="r">0.915</td><td class="r">0.844</td><td class="r">0.931</td><td class="r">0.900</td><td class="r">499 ha</td></tr>
+          <tr class="best"><td>Logistic regression</td><td class="r">0.921</td><td class="r">0.854</td><td class="r">0.910</td><td class="r">0.932</td><td class="r">691 ha</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="source">Table 2. Test on 15 fires from 2023 (188,125 burned and 1,231,970 unburned pixels). Source: <code>report/metrics/test_2023_summary.csv</code>.</p>
+      <p>Every model, the baselines included, scores higher on 2023 than in the 2019 cross-validation, so the 2023 fires are easier (cleaner, larger scars). The ranking is the same in both years. The app’s model was then refitted on all 45 fires.</p>
+
+      <h2 id="points">Independent reference points</h2>
+      <p>Gaveau et al. (2021) published points across Indonesia that were visually interpreted as burned or not burned in 2019. BurnMap mapped each point with the full pipeline. 293 points were clear enough to judge; 346 (54%) were too cloudy or smoky on one of the dates. All products are scored on the same 293 points.</p>
+      <div class="table-scroll">
+      <table class="data">
+        <thead><tr><th>Product</th><th class="r">Weighted overall accuracy</th><th class="r">User’s accuracy (burned)</th><th class="r">Producer’s accuracy (burned)</th></tr></thead>
+        <tbody>
+          <tr class="best"><td>BurnMap, trained model</td><td class="r">0.947</td><td class="r">1.000</td><td class="r">0.817</td></tr>
+          <tr><td>BurnMap, starter model</td><td class="r">0.872</td><td class="r">0.888</td><td class="r">0.921</td></tr>
+          <tr><td>Gaveau et al. Sentinel-2 map</td><td class="r">0.942</td><td class="r">0.986</td><td class="r">0.835</td></tr>
+          <tr><td>Official KLHK map</td><td class="r">0.849</td><td class="r">0.977</td><td class="r">0.512</td></tr>
+          <tr><td>NASA MODIS MCD64A1</td><td class="r">0.836</td><td class="r">0.964</td><td class="r">0.488</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="source">Table 3. Overall accuracy is weighted to correct for the sub-sampled “not burned” points. User’s accuracy: of the points a product calls burned, the share that really burned. Producer’s accuracy: of the burned points, the share the product found. Source: <code>report/validation/reference_points_model.json</code>.</p>
+
+      <h2 id="modis">Comparison with NASA MODIS</h2>
+      <p>In five areas (the densest fire clusters in three provinces in 2019 and two in 2023), BurnMap and the MODIS MCD64A1 burned-area product were both compared with the Gaveau map on the 463 m MODIS grid.</p>
+      <div class="table-scroll">
+      <table class="data">
+        <thead><tr><th>Area</th><th class="r">F1 vs Gaveau: BurnMap</th><th class="r">F1 vs Gaveau: MODIS</th></tr></thead>
+        <tbody>
+          <tr><td>Kalimantan Tengah 2019</td><td class="r">0.708</td><td class="r">0.625</td></tr>
+          <tr><td>Sumatera Selatan 2019</td><td class="r">0.897</td><td class="r">0.624</td></tr>
+          <tr><td>Kalimantan Barat 2019</td><td class="r">0.835</td><td class="r">0.631</td></tr>
+          <tr><td>Sumatera Selatan 2023*</td><td class="r">0.713</td><td class="r">0.311</td></tr>
+          <tr><td>Kalimantan Tengah 2023*</td><td class="r">0.762</td><td class="r">0.380</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="source">Table 4. * MCD64A1 has no September 2023 data for Indonesia, which lowers its 2023 scores. Gaveau is also the label source, so these figures measure agreement with that map, not accuracy. Source: <code>report/validation/modis_comparison.csv</code>.</p>
+      <p>MODIS generally maps less burned area than the 20 m maps: its 500 m cells miss small and fragmented peat burns, as its producer’s accuracy of 0.488 on the reference points also shows.</p>
+
+      <h2 id="y2026">The 2026 fire season</h2>
+      <p>There is no reference map for 2026 yet, so these are plausibility checks against NASA active-fire detections. Four areas are boxes of about 1,970 km² where 2026 detections cluster most densely in each province.</p>
+      <div class="table-scroll">
+      <table class="data">
+        <thead><tr><th>Area</th><th class="r">Clear to judge</th><th class="r">Starter</th><th class="r">Trained</th><th class="r">Burned area near a fire detection: starter / trained</th></tr></thead>
+        <tbody>
+          <tr><td>Central Kalimantan test box</td><td class="r">100%</td><td class="r">12,362 ha</td><td class="r">4,350 ha</td><td class="r">0.55 / 0.93</td></tr>
+          <tr><td>Kalimantan Barat</td><td class="r">58%</td><td class="r">47,102 ha</td><td class="r">24,781 ha</td><td class="r">0.77 / 0.97</td></tr>
+          <tr><td>Kalimantan Selatan</td><td class="r">28%</td><td class="r">20,152 ha</td><td class="r">4,796 ha</td><td class="r">0.70 / 0.93</td></tr>
+          <tr><td>Kalimantan Tengah</td><td class="r">22%</td><td class="r">5,853 ha</td><td class="r">2,640 ha</td><td class="r">0.79 / 1.00</td></tr>
+          <tr><td>Sumatera Selatan</td><td class="r">33%</td><td class="r">23,786 ha</td><td class="r">10,534 ha</td><td class="r">0.72 / 0.93</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="source">Table 5. “Near” = within 1 km of a VIIRS active fire in the date window. Source: <code>report/firms_plausibility_2026.csv</code>.</p>
+      <p>Hectares are for the clear part only: with 42–78% of the four large areas hidden by cloud or haze, the true burned area is larger. In Kalimantan Selatan the trained model finds burns near 73% of the fire detections on clear ground, against 92% for the starter, so it probably misses some light burns there.</p>
+
+      <h2 id="outside">Outside Indonesia</h2>
+      <p>The model was never trained outside Indonesia. As a sanity check:</p>
+      <div class="table-scroll">
+      <table class="data">
+        <thead><tr><th>Fire</th><th class="r">Starter</th><th class="r">Trained</th><th class="r">Official perimeter</th></tr></thead>
+        <tbody>
+          <tr><td>Eaton, California (Jan 2025)</td><td class="r">5,161 ha</td><td class="r">3,681 ha</td><td class="r">5,674 ha</td></tr>
+          <tr><td>Palisades, California (Jan 2025)</td><td class="r">9,677 ha</td><td class="r">8,980 ha</td><td class="r">9,489 ha</td></tr>
+          <tr><td>Lahaina, Hawaiʻi (Aug 2023)</td><td class="r">985 ha</td><td class="r">559 ha</td><td class="r">~880 ha</td></tr>
+          <tr><td>Jasper, Alberta (Jul 2024)</td><td class="r">35,991 ha</td><td class="r">32,392 ha</td><td class="r">~32,700 ha</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="source">Table 6. Official perimeters include unburned islands. Source: <code>report/runs/outside_*/stats.json</code>.</p>
+      <p>The trained model undercounts the fires that burned through towns (Eaton, Lahaina), which look nothing like the forest and peat fires it learned from.</p>
+
+      <h2 id="limits">Limitations</h2>
+      <ul>
+        <li><b>Label circularity.</b> The Gaveau maps are themselves made from Sentinel-2 and Landsat, so the 2019 and 2023 scores measure agreement with that map. The reference points are the more independent check, but cover only 2019.</li>
+        <li><b>Cloud and haze.</b> Indonesia’s fire season is smoky and followed by the wet season. Hidden area is reported, never guessed, so totals in cloudy areas are minimums.</li>
+        <li><b>Smouldering peat.</b> Below-ground peat fires can leave the surface little changed, so they can be missed.</li>
+        <li><b>Fading scars.</b> Ferns and grass regrow within weeks, so a late after-date undercounts.</li>
+        <li><b>Look-alikes.</b> Drought-browned vegetation, harvests and land clearing can resemble burns. The trained model removes most of these, but not all.</li>
+        <li><b>Large areas.</b> Above about 6,400 km² the app runs at 40–160 m, which blurs small burns. The model was trained and checked at 20 m only.</li>
+      </ul>
+
+      <h2 id="credits">Data &amp; credits</h2>
+      <ul>
+        <li><b>Sentinel-2:</b> Copernicus Sentinel-2 data (ESA), Level-2A cloud-optimised GeoTIFFs hosted by Element 84 on AWS Open Data.</li>
+        <li><b>Burned-area maps:</b> Gaveau et al., annual burned-area maps of Indonesia, Zenodo <a href="https://doi.org/10.5281/zenodo.19104282">10.5281/zenodo.19104282</a>, CC BY 4.0.</li>
+        <li><b>Reference points:</b> Gaveau et al. (2021), <i>Earth System Science Data</i> 13:5353–5368, Zenodo <a href="https://doi.org/10.5281/zenodo.4551243">10.5281/zenodo.4551243</a>.</li>
+        <li><b>Active fires:</b> NASA FIRMS, VIIRS 375 m active fires.</li>
+        <li><b>MODIS:</b> MCD64A1 v6.1 (Giglio et al.), NASA LP DAAC, via Microsoft Planetary Computer.</li>
+        <li><b>Boundaries:</b> Natural Earth admin-1.</li>
+        <li><b>Background maps:</b> Esri World Imagery (Esri, Maxar, Earthstar Geographics) and Esri street and grey basemaps (Esri, HERE, Garmin, © OpenStreetMap contributors). Place search: OpenStreetMap Nominatim.</li>
+        <li><b>Software:</b> Leaflet, Leaflet.draw, geotiff.js, proj4js and mgrs, bundled in <code>lib/</code> (licences in <code>lib/LICENSES.md</code>).</li>
+      </ul>
+    </article>
+  </div>
+</body>
+</html>
