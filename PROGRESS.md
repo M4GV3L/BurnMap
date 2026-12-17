@@ -25,9 +25,24 @@
 - **Phase 6:** presets grouped (Indonesia 2026 / Indonesia 2019 & 2023 / outside the training region), 4 new 2026 presets; BurnMap in title, header, package.json, download names; README rewritten; `report/RESULTS.md`; `tools/get_data.sh`.
 - **Phase 7:** `node --test tests/*.test.js` 7/7; `run_aoi.py --expect-ha` passes for starter (12,362) and trained (4,350); headless Edge (`tools/smoke_app.py`, Playwright installed in `.venv` only) runs the test box preset: 4,349.96 ha, no console errors (`report/figures/app_smoke.png`). AOT/smoke fix confirmed in the browser: South Kalimantan 2026 preset (8.29% smoke-masked) gives 4,795.84 ha, smoke 8.294%, cloud 64.03%, identical to Python (`report/figures/app_smoke_kalsel.png`).
 
+## Version 1.1 (branch `indonesia-model-1.1`, from `indonesia-model`)
+
+Team request (2026-12-17): less "AI-looking" UI in the style of JACC / Harvard Health pages, plus before/after imagery layers, saved preset results and tab-title progress. No change to the model or to any reported number.
+- **Redesign:** light publication style: navy masthead with Map / Method & results / Data & credits, serif headings, crimson kickers, square buttons, results written as a lead paragraph with Figure/Table captions. Google Fonts dropped (system fonts), so the site has no third-party font requests.
+- **`method.html`:** method, accuracy tables and limitations for general readers; numbers copied from `report/RESULTS.md`.
+- **Before/After layers:** `engine.js` `composite()` keeps a display-only false-colour RGB (R = B12, G = B8A, B = B12 soft stretch); `renderLayer` draws `pre`/`post`. Classification untouched: node tests 7/7, live test box still 4,349.96 ha.
+- **Saved results:** `tools/make_saved.py` runs every preset in headless Edge and stores numbers + rendered layers in `presets/`. Picking a preset shows its saved result instantly (0.06 s, also from `file://`) when model and settings match; GeoTIFF downloads need a live run.
+- **Network retries (bug found while saving presets):** engine.js had no retries. A timed-out scene description was silently skipped (the run went on with one scene fewer), and a failed image read failed the whole run (West Kalimantan preset: geotiff.js `TypeError … 'offset'`). Now `fetchText`, `readBand` and the offset check retry 3 times with backoff (as `pipeline.py` already did: 3 tries plus GDAL's 4). Anything still skipped is counted in `result.skipped`, logged, and shown as a warning under the result. `make_saved.py` only saves runs with nothing skipped (up to 3 attempts).
+- **geotiff.js 2.1.3 bug (patched in `lib/geotiff.js`, noted in `lib/LICENSES.md`):** `BlockedSource.readSliceData` asked for one block too many when a byte range ended exactly on a 64 KB boundary, failing the read with `Cannot read properties of undefined (reading 'offset')`. Deterministic for particular files: it broke the West Kalimantan 2026 preset (2026-08-18 scenes) in every attempt. One-character fix (`floor((r-1)/blockSize)`); a run that succeeded before can't change. After the fix the browser gives 24,781 ha there, equal to Python (`report/runs/aoi2026_kalimantan_barat_trained`).
+- **Saved results (all 12 presets, 24 MB in `presets/`):** test box 4,349.96 · Central Kalimantan 2026 2,640.12 · West Kalimantan 2026 24,781.48 · South Kalimantan 2026 4,795.84 · South Sumatra 2026 10,533.52 · Ogan Komering Ilir 2023 19,198.40 · Central Kalimantan 2019 (160 m) 351,369.80 · Eaton 3,681.08 · Palisades 8,980.00 · Lahaina 559.32 · Jasper 32,391.60 · Park Fire 149,213.40 ha. Every preset that has a Python run matches it.
+- **Checks:** node tests 7/7; `tools/smoke_app.py` (saved result shown, then a live run) 4,349.96 ha, no console errors (`report/figures/app_smoke.png`, new look).
+- **Dark mode + sticky header (team request 2026-12-17):** `[data-theme="dark"]` token overrides in style.css; an inline snippet in each page's `<head>` picks the theme before first paint (saved choice, else system setting), and `theme.js` wires the header toggle. The masthead is sticky on the Method page and on phones (on the desktop map page it never scrolls anyway). Checked in headless Edge: system dark → dark, toggle → light and saved, no console errors; smoke test still 4,349.96 ha.
+- **Phone layout fixes (checked at 390×844, touch, headless Edge):** the result zoom used the desktop padding (370 px for the layer panel) and zoomed in to "map data not available"; phones now get a small margin. The layer panel sits as a block under the map instead of covering it. Method-page tables scroll sideways instead of squashing columns. No horizontal page overflow, no console errors. Drawing a box with a finger is not tested on a real phone.
+- **Tab title / notification:** progress % in the title while running; "Done: N ha" if the tab is in the background; optional browser notification (https/localhost only).
+
 ## Next
 
-- Push `indonesia-model` and open a PR when the team says so.
+- Push `indonesia-model` and open a PR when the team says so; then `indonesia-model-1.1`.
 - Optional (brief): precomputed FIRMS hotspot GeoJSON layer for the presets.
 
 ## Phase 2 data facts

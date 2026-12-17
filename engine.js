@@ -110,10 +110,34 @@
 
   /* ------------------------------------------------------- scene discovery */
 
+  const sleepMs = (ms, signal) => new Promise((resolve, reject) => {
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener?.('abort', () => { clearTimeout(t); reject(new DOMException('Aborted', 'AbortError')); }, { once: true });
+  });
+  // Retry transient network failures (timeouts, resets, 5xx, 429) with backoff 1 s, 2 s.
+  // Without this a slow response from the archive could fail a run, or silently drop a scene.
+  async function withRetry(fn, signal, onRetry, tries = 3) {
+    for (let k = 1; ; k++) {
+      try { return await fn(); } catch (e) {
+        if (e.name === 'AbortError' || signal?.aborted || e.permanent || k >= tries) throw e;
+        onRetry?.(e);
+        await sleepMs(1000 * 2 ** (k - 1), signal);
+      }
+    }
+  }
+  // problems that survived the retries but didn't stop the run (reset per run)
+  const skipped = { items: 0, offsetChecks: 0 };
+
   async function fetchText(url, signal) {
-    const r = await fetch(url, { signal });
-    if (!r.ok) throw new Error(`HTTP ${r.status} for ${url}`);
-    return r.text();
+    return withRetry(async () => {
+      const r = await fetch(url, { signal });
+      if (!r.ok) {
+        const e = new Error(`HTTP ${r.status} for ${url}`);
+        e.permanent = r.status < 500 && r.status !== 429;
+        throw e;
+      }
+      return r.text();
+    }, signal);
   }
 
   // Sentinel-2 L2A scene folder names look like S2A_10SFH_20240801_0_L2A
@@ -151,6 +175,7 @@
         return parseItem(j, s.date);
       } catch (e) {
         if (e.name === 'AbortError') throw e;
+        skipped.items++;
         return null; // a broken item shouldn't sink the whole run
       }
     }));
@@ -210,16 +235,18 @@
     let applied = scene.offsetFlag || metaOffset === 0;
     if (!applied) {
       try {
-        const t = await openFile(scene.bands.swir2.href);
-        const ov = await t.getImage((await t.getImageCount()) - 1);
-        const [d] = await ov.readRasters();
+        const d = await withRetry(async () => {
+          const t = await openFile(scene.bands.swir2.href);
+          const ov = await t.getImage((await t.getImageCount()) - 1);
+          return (await ov.readRasters())[0];
+        }, null, () => tiffCache.delete(scene.bands.swir2.href));
         let nz = 0, low = 0;
         for (let i = 0; i < d.length; i++) if (d[i]) { nz++; if (d[i] < 900) low++; }
         if (nz && low / nz > 0.02) {
           applied = true;
           log(`    note: metadata says the BOA offset is still in this scene, but ${(100 * low / nz).toFixed(0)}% of pixels are below it — treating it as already removed`);
         }
-      } catch { /* fall back to metadata */ }
+      } catch { skipped.offsetChecks++; /* fall back to metadata */ }
     }
     for (const b of Object.values(scene.bands)) if (applied && b.offset < 0) b.offset = 0;
   }
@@ -340,7 +367,17 @@
   // patch.win is in SCL pixels. Coarser bands (AOT is 60 m, SCL 20 m) are sampled
   // nearest-neighbour at the SCL pixel centre; all bands of a tile share its origin.
   // Keep in sync with read_band in train/pipeline.py.
-  async function readBand(scene, key, grid, patch, ArrayType, signal) {
+  function readBand(scene, key, grid, patch, ArrayType, signal) {
+    // on a failed read, forget the cached file handles so the retry starts clean
+    const reset = () => {
+      for (const b of [scene.bands[key], scene.bands.scl]) {
+        tiffCache.delete(b.href);
+        for (let k = 0; k < 6; k++) levelCache.delete(b.href + '|' + k);
+      }
+    };
+    return withRetry(() => readBandOnce(scene, key, grid, patch, ArrayType, signal), signal, reset);
+  }
+  async function readBandOnce(scene, key, grid, patch, ArrayType, signal) {
     const L = await openLevel(scene.bands[key].href, grid.level);
     const S = key === 'scl' ? L : await openLevel(scene.bands.scl.href, grid.level);
     const ratio = L.res / S.res;
@@ -465,6 +502,8 @@
   /* ------------------------------------------------------------ compositing */
 
   const nd = (a, b) => (a + b === 0 ? 0 : (a - b) / (a + b));
+  // reflectance -> 0..255 for the false-colour display layers (gamma 0.85)
+  const stretch = (v, max) => Math.round(255 * Math.pow(Math.min(1, Math.max(0, v / max)), 0.85));
 
   /**
    * Build a clear-sky composite for one period. Scenes are visited closest-to-target
@@ -476,6 +515,10 @@
     const n = grid.w * grid.h;
     const nbr = new Float32Array(n), nbr2 = new Float32Array(n);
     const scl = new Uint8Array(n);
+    // display only (never used by the classifier): false-colour RGB per pixel,
+    // R = SWIR2 (B12), G = NIR (B8A), B = SWIR2 again on a much softer stretch (stands in for
+    // the red band, which isn't downloaded); 0,0,0 = no clear pixel
+    const rgb = new Uint8Array(3 * n);
     const filled = new Uint8Array(n);
     const reason = new Uint8Array(n).fill(C.NODATA); // why an unfilled pixel is unfilled
     let filledCount = 0;
@@ -565,6 +608,7 @@
           const r1 = Math.max(MIN_REFL, b1[k] * B1.scale + B1.offset);
           nbr[i] = nd(rn, r2); nbr2[i] = nd(r1, r2);
           scl[i] = sclW[k];
+          rgb[3 * i] = Math.max(1, stretch(r2, 0.35)); rgb[3 * i + 1] = stretch(rn, 0.60); rgb[3 * i + 2] = stretch(r2, 1.0);
           filled[i] = 1; added++;
         }
         filledCount += added;
@@ -575,7 +619,7 @@
       log(`    filled ${(100 * filledCount / grid.aoiCount).toFixed(1)}% of area so far`);
       await sleep0();
     }
-    return { nbr, nbr2, scl, filled, reason, filledCount, used };
+    return { nbr, nbr2, scl, rgb, filled, reason, filledCount, used };
   }
 
   /* ------------------------------------------------------------------ model */
@@ -773,6 +817,7 @@
     const preRange = [new Date(tBefore - W), tBefore];
     const postRange = [tAfter, new Date(+tAfter + W)];
     patchCache.clear(); levelCache.clear(); tiffCache.clear();
+    skipped.items = 0; skipped.offsetChecks = 0;
 
     // 1. candidate tiles: MGRS tiles under a lattice of points (~25 km apart) inside
     //    the AOI, plus points along its edge
@@ -847,6 +892,10 @@
     const { cls, dnbr } = await classify(grid, pre, post, model, opts, log, signal);
     const stats = summarize(grid, cls);
     log(`Done: ${Math.round(stats.burnedHa).toLocaleString()} ha burned · ${stats.obscuredPct.toFixed(1)}% too obscured to judge`);
+    if (skipped.items || skipped.offsetChecks) {
+      log(`⚠ Network problems: ${skipped.items} scene description(s) could not be loaded and were skipped` +
+        (skipped.offsetChecks ? `; ${skipped.offsetChecks} offset check(s) fell back to metadata` : '') + '. Running again may give a slightly different result.');
+    }
     patchCache.clear(); levelCache.clear(); tiffCache.clear();
 
     return {
@@ -855,7 +904,9 @@
       tiles: tileIds,
       before, after, options: opts,
       scenes: { pre: pre.used, post: post.used },
+      rgb: { pre: pre.rgb, post: post.rgb },
       model: { name: model.name, provenance: model.provenance },
+      skipped: { ...skipped },
     };
   }
 
@@ -949,6 +1000,12 @@
       const c = cls[i];
       if (c === C.OUTSIDE) continue;
       let rgba;
+      if (layer === 'pre' || layer === 'post') {
+        const a = result.rgb?.[layer];
+        if (!a || !(a[3 * i] | a[3 * i + 1] | a[3 * i + 2])) continue; // no clear image there
+        px[4 * k] = a[3 * i]; px[4 * k + 1] = a[3 * i + 1]; px[4 * k + 2] = a[3 * i + 2]; px[4 * k + 3] = 255;
+        continue;
+      }
       if (layer === 'burn') rgba = CLASS_RGBA[c];
       else if (layer === 'mask') rgba = c === C.BURNED || c === C.UNBURNED ? [0, 0, 0, 0] : CLASS_RGBA[c];
       else if (layer === 'dnbr') {

@@ -28,8 +28,9 @@
     $('modelInfo').textContent = `${model.name}: ${model.provenance}`;
     const starter = /^starter/i.test(model.provenance || '') || /^starter/i.test(model.name || '');
     const badge = $('modelBadge');
-    badge.textContent = starter ? 'Starter model' : 'Trained model';
-    badge.classList.toggle('trained', !starter);
+    badge.textContent = starter ? 'starter model (not trained)'
+      : /^Trained on Indonesian/i.test(model.provenance || '') ? 'trained on Indonesian fires' : model.name;
+    badge.dataset.kind = starter ? 'starter' : 'trained';
     badge.title = model.provenance || model.name;
   }
   showModel();
@@ -40,7 +41,7 @@
       const m = JSON.parse(await f.text());
       B.prepareModel(m); // validates per type (logistic_regression, random_forest, gradient_boosted_trees)
       m.threshold ??= 0.5; m.name ??= f.name; m.provenance ??= 'custom model';
-      model = m; showModel();
+      model = m; showModel(); updateRunState();
     } catch (err) { alert('Invalid model file: ' + err.message); }
   });
 
@@ -145,6 +146,7 @@
     $('aoiInfo').after(note);
     $('aoiInfo')._note?.remove(); $('aoiInfo')._note = note;
     updateRunState();
+    showSavedFor(p);
   };
 
   $('searchForm').onsubmit = async (e) => {
@@ -218,7 +220,10 @@
       gap.textContent = `${days.toLocaleString()} days between images` +
         (days > 90 ? ' · long gaps let vegetation change, which can look like burning' : '');
     } else gap.textContent = 'Pick a date on each side of the fire.';
-    if (!running) $('run').disabled = !(ring && !tooBig && datesOk);
+    if (!running) {
+      $('run').disabled = !(ring && !tooBig && datesOk);
+      $('run').querySelector('.label').textContent = result?.saved && result.key === inputKey() ? 'Run live' : 'Map burned area';
+    }
     renderTimeline();
   }
 
@@ -233,6 +238,7 @@
     $('pFill').style.width = pct + '%';
     $('pPct').textContent = pct + '%';
     $('pStage').textContent = label || STAGE_NAMES[Math.min(stage, 3)];
+    if (running) document.title = `${pct}% · ${areaName} · BurnMap`;
     [...$('stages').children].forEach((li, i) => {
       li.className = i < stage ? 'done' : i === stage && stage < 4 ? 'active' : '';
     });
@@ -261,10 +267,12 @@
     logEl.textContent = '';
     $('results').hidden = true; $('mapPanel').hidden = true; $('runTitle').hidden = true;
     $('progress').hidden = false; $('progress').classList.remove('failed');
+    $('progress').scrollIntoView({ behavior: 'smooth', block: 'start' });
     setProgress(0, 0.1);
     if (overlay) { map.removeLayer(overlay); overlay = null; }
     controller = new AbortController();
     running = true;
+    savedToken++; // a saved result still loading must not replace this run
     $('run').disabled = true; $('run').classList.add('busy'); $('run').querySelector('.label').textContent = 'Mapping…';
     $('cancel').hidden = false;
     const t0 = performance.now();
@@ -279,33 +287,104 @@
         log, signal: controller.signal,
       });
       aoiRingForResult = ring;
+      result.key = inputKey();
       window.__burnscan = result; // handy for debugging in the console
       log(`Finished in ${((performance.now() - t0) / 1000).toFixed(0)} s`);
       lookup = B.makeLookup(result, aoiRingForResult);
       setProgress(4, 0, 'Done');
       $('progress').hidden = true;
       showResults();
+      finished(`Done: ${fmt(result.stats.burnedHa)} ha`, `${areaName}: ${fmt(result.stats.burnedHa)} ha burned`);
     } catch (err) {
       $('progress').classList.add('failed');
       $('progress').querySelector('.adv').open = true;
-      if (err.name === 'AbortError') { log('Cancelled.', 'err'); $('pStage').textContent = 'Cancelled'; }
-      else { console.error(err); log('Error: ' + err.message, 'err'); $('pStage').textContent = 'Something went wrong'; }
+      if (err.name === 'AbortError') { log('Cancelled.', 'err'); $('pStage').textContent = 'Cancelled'; document.title = 'BurnMap'; }
+      else {
+        console.error(err); log('Error: ' + err.message, 'err'); $('pStage').textContent = 'Something went wrong';
+        finished('Failed', `${areaName}: the run failed. ${err.message}`);
+      }
     } finally {
       running = false;
-      $('run').classList.remove('busy'); $('run').querySelector('.label').textContent = 'Map burned area';
+      $('run').classList.remove('busy');
       $('cancel').hidden = true; updateRunState();
     }
   };
 
+  /* ------------------------------------------------ title & notification */
+  // The inputs a result belongs to: a saved result is only offered while they match.
+  const inputKey = () => JSON.stringify([ring, $('before').value, $('after').value, model.name,
+    +$('windowDays').value, +$('maxScenes').value, +$('aotThreshold').value, +$('cloudBuffer').value, $('smooth').checked]);
+
+  const canNotify = 'Notification' in window && window.isSecureContext;
+  $('notifyWrap').hidden = !canNotify;
+  $('notify').addEventListener('change', async (e) => {
+    if (!e.target.checked || Notification.permission === 'granted') return;
+    const p = await Notification.requestPermission();
+    if (p !== 'granted') { e.target.checked = false; alert('Notifications are blocked for this site in your browser settings.'); }
+  });
+  // When a run ends: show it in the tab title if the page is in the background (until the
+  // user comes back), and send a notification if they asked for one.
+  function finished(title, body) {
+    if (!document.hidden) { document.title = 'BurnMap'; return; }
+    document.title = `${title} · BurnMap`;
+    const back = () => { if (!document.hidden) { document.title = 'BurnMap'; document.removeEventListener('visibilitychange', back); } };
+    document.addEventListener('visibilitychange', back);
+    if (canNotify && $('notify').checked && Notification.permission === 'granted') {
+      try { new Notification('BurnMap: map ready', { body }); } catch { /* some browsers only allow this from a service worker */ }
+    }
+  }
+
+  /* ---------------------------------------------------------- saved results */
+  // Presets can ship a result computed in advance by this same app (tools/make_saved.py):
+  // presets/index.js lists them, presets/<slug>/result.js holds the numbers, and the map
+  // layers are images next to it. Script tags (not fetch) so it also works from file://.
+  const SAVED = window.BURNMAP_SAVED || {};
+  window.BURNMAP_SAVED_DATA = window.BURNMAP_SAVED_DATA || {};
+  const slugOf = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  let savedToken = 0;
+  function loadSaved(slug) {
+    if (window.BURNMAP_SAVED_DATA[slug]) return Promise.resolve(window.BURNMAP_SAVED_DATA[slug]);
+    return new Promise((resolve, reject) => {
+      const el = document.createElement('script');
+      el.src = `presets/${slug}/result.js`;
+      el.onload = () => resolve(window.BURNMAP_SAVED_DATA[slug]);
+      el.onerror = () => reject(new Error('saved result missing'));
+      document.head.appendChild(el);
+    });
+  }
+  async function showSavedFor(p) {
+    const slug = slugOf(p.name), token = ++savedToken;
+    if (!SAVED[slug] || running) return;
+    const key = inputKey();
+    let d;
+    try { d = await loadSaved(slug); } catch { return; }
+    if (!d || token !== savedToken || running || inputKey() !== key) return;
+    // only when it matches what a live run would do now: same model, same settings
+    const o = d.options;
+    const same = d.model.name === model.name && o.windowDays === +$('windowDays').value && o.maxScenes === +$('maxScenes').value &&
+      o.aotThreshold === +$('aotThreshold').value && o.cloudBuffer === +$('cloudBuffer').value && o.smooth === $('smooth').checked;
+    if (!same) return;
+    if (overlay) { map.removeLayer(overlay); overlay = null; }
+    result = { ...d, saved: true, base: `presets/${slug}/`, key };
+    lookup = { bounds: d.bounds };
+    aoiRingForResult = ring;
+    window.__burnscan = result;
+    $('progress').hidden = true;
+    showResults();
+    updateRunState();
+  }
+
   /* -------------------------------------------------------------- results */
   const fmt = (v, d = 0) => v.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
+  const longDate = (d) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const currentLayer = () => document.querySelector('input[name=layer]:checked').value;
 
   function drawOverlay() {
     if (!result) return;
     if (overlay) map.removeLayer(overlay);
-    const canvas = B.renderLayer(result, lookup, currentLayer());
-    overlay = L.imageOverlay(canvas.toDataURL(), lookup.bounds, { opacity: +$('opacity').value, interactive: false }).addTo(map);
+    const layer = currentLayer();
+    const src = result.saved ? result.base + result.layers[layer] : B.renderLayer(result, lookup, layer).toDataURL();
+    overlay = L.imageOverlay(src, lookup.bounds, { opacity: +$('opacity').value, interactive: false }).addTo(map);
     overlay.getElement()?.style.setProperty('image-rendering', 'pixelated');
     drawLegend();
   }
@@ -319,6 +398,16 @@
     const L_ = currentLayer();
     const cls = [[C.CLOUD, 'Cloud / shadow'], [C.SMOKE, 'Smoke / haze'], [C.NODATA, 'No usable imagery'], [C.WATER, 'Water'], [C.SNOW, 'Snow']];
     let html = '';
+    if (L_ === 'pre' || L_ === 'post') {
+      const s = result.scenes[L_];
+      const dates = [...new Set(s.map((x) => x.date))].sort();
+      html = `<p class="legend-text">Sentinel-2 image ${L_ === 'pre' ? 'before' : 'after'} the fire` +
+        (dates.length ? ` (${dates.length === 1 ? dates[0] : `${dates.length} passes, ${dates[0]} to ${dates[dates.length - 1]}`})` : '') +
+        `, in infrared false colour: <b>green</b> = healthy vegetation, <b>red-brown</b> = freshly burned, <b>pink / tan</b> = bare or dry ground, ` +
+        `<b>dark</b> = water. Gaps had no clear image.</p>`;
+      $('legend').innerHTML = html;
+      return;
+    }
     if (L_ === 'burn') html += swatch(B.BURN_FILL, 'Burned') + swatch(B.BURN_EDGE, 'Burn edge') + swatch([255, 255, 255, 40], 'Unburned');
     if (L_ === 'dnbr') {
       const st = B.DNBR_STOPS, lo = st[0][0], hi = st[st.length - 1][0];
@@ -333,14 +422,24 @@
   function showResults() {
     const s = result.stats;
     $('results').hidden = false; $('mapPanel').hidden = false;
-    $('resMeta').textContent = `${result.before} → ${result.after}`;
+    $('resKind').textContent = result.saved ? 'Saved result' : 'Result';
+    $('resTitle').textContent = areaName;
+    $('resMeta').textContent = `${shortDate(result.before)} → ${shortDate(result.after)} · ${fmt(s.resolution)} m · Sentinel-2 tile ${result.tile}`;
     countUp($('kBurned'), s.burnedHa);
-    $('kAcres').textContent = `${fmt(s.burnedAcres)} acres · ${fmt(s.burnedPctOfJudged, 1)}% of clear area`;
-    $('kObscured').textContent = fmt(s.obscuredPct, 1) + '%';
-    const parts = [['cloud', s.cloudPct], ['smoke', s.smokePct], ['other', s.nodataPct]].filter(([, v]) => v >= 0.05);
-    $('kObsDetail').textContent = s.obscuredPct > 0
-      ? `${fmt(s.obscuredHa)} ha · ` + parts.map(([k, v]) => `${k} ${fmt(v, 1)}%`).join(' · ')
-      : 'Clear on both dates';
+    const obscured = s.obscuredPct >= 0.05
+      ? `${fmt(s.obscuredPct, 1)}% of the area (${fmt(s.obscuredHa)} ha) was hidden by ` +
+        [['cloud', s.cloudPct], ['smoke', s.smokePct], ['missing imagery', s.nodataPct]].filter(([, v]) => v >= 0.05).map(([k]) => k).join(', ').replace(/, ([^,]*)$/, ' or $1') +
+        ' and is not counted.'
+      : 'The whole area was clear on both dates.';
+    $('resLead').textContent = `Land burned between ${longDate(result.before)} and ${longDate(result.after)}: ` +
+      `${fmt(s.burnedAcres)} acres, or ${fmt(s.burnedPctOfJudged, 1)}% of the area that could be judged. ${obscured}`;
+    $('savedNote').hidden = !result.saved;
+    if (result.saved) {
+      $('savedNote').textContent = `This result was computed in advance (${result.created}) by this app with the same model and settings, ` +
+        'so it opens instantly. Press “Run live” to download the imagery again and recompute it.';
+    }
+    $('dlClasses').disabled = $('dlDnbr').disabled = !!result.saved;
+    $('dlNote').hidden = !result.saved;
 
     const total = s.counts.reduce((a, b, i) => a + (i ? b : 0), 0) || 1;
     // fixed order + palette validated for colour-blind separation (see style.css tokens)
@@ -358,39 +457,47 @@
 
     $('detail').innerHTML = [
       ['Area analysed', `${fmt(s.aoiHa)} ha`],
-      ['Resolution', `${fmt(s.resolution)} m`],
-      ['Judged (clear both dates)', `${fmt(s.judgedHa)} ha`],
+      ['Judged (clear on both dates)', `${fmt(s.judgedHa)} ha`],
       ['Water (excluded)', `${fmt(s.waterHa)} ha`],
+      ['Resolution', `${fmt(s.resolution)} m`],
       ['Sentinel-2 tile(s)', result.tile],
       ['Model', result.model.name],
-    ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+    ].map(([k, v]) => `<tr><td>${k}</td><td class="r k">${v}</td></tr>`).join('');
 
     const sceneList = (arr) => arr.length
       ? arr.map((x) => `<div>${x.date} · ${x.id} · ${fmt(100 * x.pixels / result.grid.aoiCount, 1)}% of area</div>`).join('')
-      : '<div>none — all candidate scenes were obscured</div>';
+      : '<div>none: all candidate scenes were obscured</div>';
     $('scenes').innerHTML = `<b>Before</b>${sceneList(result.scenes.pre)}<b>After</b>${sceneList(result.scenes.post)}`;
 
-    renderSeverity();
-    renderHistogram();
+    renderSeverity(result.severity || severityData(result));
+    renderHistogram(result.hist || histData(result));
 
     const warn = $('obsWarn');
     warn.hidden = s.obscuredPct < 25;
-    warn.querySelector('span').textContent = `${fmt(s.obscuredPct, 0)}% of the area couldn't be seen clearly on both dates, so burned area is likely undercounted. ` +
-      'A longer search window or a later after-date can help.';
+    warn.textContent = `${fmt(s.obscuredPct, 0)}% of the area couldn't be seen clearly on both dates, so the burned area is a minimum. ` +
+      'A longer search window or a later after date can help.';
+
+    const sk = result.skipped || {};
+    $('netWarn').hidden = !(sk.items || sk.offsetChecks);
+    $('netWarn').textContent = 'The image archive did not respond for part of this run, even after retries' +
+      (sk.items ? `, so ${sk.items} Sentinel-2 scene(s) were skipped` : '') + '. Running it again may give a slightly different result.';
 
     const passes = [...result.scenes.pre, ...result.scenes.post].map((x) => x.date);
     renderTimeline(passes);
-    const dfmt = (d) => shortDate(d);
     const rt = $('runTitle');
     rt.querySelector('b').textContent = areaName;
-    rt.querySelector('.rt-meta').textContent = `${dfmt(result.before)} → ${dfmt(result.after)} · ${fmt(s.resolution)} m`;
+    rt.querySelector('.rt-meta').textContent = `${shortDate(result.before)} → ${shortDate(result.after)} · ${fmt(s.resolution)} m`;
     rt.hidden = false;
     $('hint').classList.add('gone');
-    $('mpDates').textContent = `${new Set(passes).size} passes`;
+    $('mpDates').textContent = `${new Set(passes).size} Sentinel-2 passes`;
 
     drawOverlay();
     $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    map.fitBounds(lookup.bounds, { paddingTopLeft: [30, 30], paddingBottomRight: [330, 30] });
+    // desktop: keep the result clear of the title box and the layer panel (bottom right);
+    // phones: the layer panel sits under the map, so only a small margin is needed
+    const narrow = window.matchMedia('(max-width: 800px)').matches;
+    map.fitBounds(lookup.bounds, narrow ? { paddingTopLeft: [16, 56], paddingBottomRight: [16, 16] }
+      : { paddingTopLeft: [30, 60], paddingBottomRight: [370, 30] });
   }
 
   /* --------------------------------------------------------------- charts */
@@ -411,13 +518,13 @@
   // USGS dNBR severity classes (Key & Benson 2006), for pixels the model calls burned
   const SEV = [
     { name: 'High', lo: 0.66, hi: Infinity, col: 'var(--sev-high)' },
-    { name: 'Mod-high', lo: 0.44, hi: 0.66, col: 'var(--sev-modhigh)' },
-    { name: 'Mod-low', lo: 0.27, hi: 0.44, col: 'var(--sev-modlow)' },
+    { name: 'Moderate-high', lo: 0.44, hi: 0.66, col: 'var(--sev-modhigh)' },
+    { name: 'Moderate-low', lo: 0.27, hi: 0.44, col: 'var(--sev-modlow)' },
     { name: 'Low', lo: 0.10, hi: 0.27, col: 'var(--sev-low)' },
-    { name: 'Below 0.10', lo: -Infinity, hi: 0.10, col: 'var(--sev-verylow)', note: 'burned per model, but dNBR under the USGS low-severity threshold' },
+    { name: 'Below 0.10', lo: -Infinity, hi: 0.10, col: 'var(--sev-verylow)', note: 'burned according to the model, but dNBR is under the USGS low-severity threshold' },
   ];
-  function renderSeverity() {
-    const { cls, dnbr, grid } = result;
+  // pixel counts per class (also stored in saved results)
+  function severityData({ cls, dnbr }) {
     const counts = SEV.map(() => 0);
     let n = 0;
     for (let i = 0; i < cls.length; i++) {
@@ -425,35 +532,34 @@
       const v = dnbr[i];
       counts[SEV.findIndex((c) => v >= c.lo && v < c.hi)]++; n++;
     }
-    const el = $('sevChart');
-    if (!n) { el.innerHTML = '<p class="sev-empty">No burned pixels in this area.</p>'; return; }
+    return { counts, n };
+  }
+  function renderSeverity({ counts, n }) {
+    const el = $('sevChart'), ha = result.grid.pixelHa;
+    if (!n) { el.innerHTML = '<tr><td class="sev-empty">No burned pixels in this area.</td></tr>'; return; }
     const max = Math.max(...counts);
-    el.innerHTML = SEV.map((c, k) => `<div class="sev-row" role="row" data-k="${k}">
-        <span class="n" role="cell"><i style="background:${c.col}"></i>${c.name}</span>
-        <span class="track"><span class="fill" style="background:${c.col}" data-w="${(100 * counts[k] / max).toFixed(2)}"></span></span>
-        <span class="v" role="cell">${fmt(counts[k] * grid.pixelHa)}<small>ha</small></span></div>`).join('');
-    requestAnimationFrame(() => el.querySelectorAll('.fill').forEach((f) => { f.style.width = f.dataset.w + '%'; }));
-    el.querySelectorAll('.sev-row').forEach((row) => {
-      const k = +row.dataset.k, c = SEV[k];
-      const range = c.hi === Infinity ? `dNBR ≥ ${c.lo}` : c.lo === -Infinity ? `dNBR < ${c.hi}` : `dNBR ${c.lo}–${c.hi}`;
-      tipOn(row, () => `<b>${c.name} severity</b><div class="r"><i style="background:${c.col}"></i>${range}</div>` +
-        `<div class="r"><i style="background:transparent"></i>Area<span>${fmt(counts[k] * grid.pixelHa)} ha</span></div>` +
-        `<div class="r"><i style="background:transparent"></i>Share of burned<span>${fmt(100 * counts[k] / n, 1)}%</span></div>` +
-        (c.note ? `<div class="r" style="margin-top:4px">${c.note}</div>` : ''));
-    });
+    const f2 = (v) => v.toFixed(2);
+    const range = (c) => c.hi === Infinity ? `≥ ${f2(c.lo)}` : c.lo === -Infinity ? `< ${f2(c.hi)}` : `${f2(c.lo)}–${f2(c.hi)}`;
+    el.innerHTML = '<thead><tr><th>Severity</th><th>dNBR</th><th class="r">Area (ha)</th><th class="r">Share</th></tr></thead><tbody>' +
+      SEV.map((c, k) => `<tr${c.note ? ` title="${c.note}"` : ''}><td><i style="background:${c.col}"></i>${c.name}</td><td>${range(c)}</td>` +
+        `<td class="r">${fmt(counts[k] * ha)}</td><td class="r"><span class="share"><em style="width:${(44 * counts[k] / max).toFixed(1)}px"></em>${fmt(100 * counts[k] / n, 1)}%</span></td></tr>`).join('') +
+      '</tbody>';
   }
 
   // Stacked histogram of dNBR for clear pixels: burned vs unburned, with severity thresholds
-  function renderHistogram() {
-    const { cls, dnbr, grid } = result;
-    const LO = -0.5, HI = 1.3, STEP = 0.05, NB = Math.round((HI - LO) / STEP);
-    const bu = new Float64Array(NB), un = new Float64Array(NB);
+  const H_LO = -0.5, H_HI = 1.3, H_STEP = 0.05, H_NB = Math.round((H_HI - H_LO) / H_STEP);
+  function histData({ cls, dnbr, grid }) {
+    const bu = new Array(H_NB).fill(0), un = new Array(H_NB).fill(0);
     for (let i = 0; i < cls.length; i++) {
       const c = cls[i];
       if ((c !== C.BURNED && c !== C.UNBURNED) || Number.isNaN(dnbr[i])) continue;
-      const b = Math.min(NB - 1, Math.max(0, Math.floor((dnbr[i] - LO) / STEP)));
+      const b = Math.min(H_NB - 1, Math.max(0, Math.floor((dnbr[i] - H_LO) / H_STEP)));
       (c === C.BURNED ? bu : un)[b] += grid.pixelHa;
     }
+    return { bu, un };
+  }
+  function renderHistogram({ bu, un }) {
+    const LO = H_LO, HI = H_HI, STEP = H_STEP, NB = H_NB;
     let peak = 0, peakBurned = 0;
     for (let b = 0; b < NB; b++) { peak = Math.max(peak, bu[b] + un[b]); peakBurned = Math.max(peakBurned, bu[b]); }
     // The unburned spike near 0 would flatten the burned tail, so the axis is capped
@@ -463,12 +569,12 @@
     const clipped = max < peak;
     const el = $('histChart');
     if (!max) { el.innerHTML = '<p class="sev-empty">No clear pixels to chart.</p>'; return; }
-    const W = Math.max(200, el.clientWidth || 320), H = 132, padB = 16, padT = 14, ph = H - padB - padT;
+    const W = Math.max(200, el.clientWidth || 340), H = 132, padB = 16, padT = 14, ph = H - padB - padT;
     const x = (v) => (W * (v - LO)) / (HI - LO), bw = W / NB;
     const y = (v) => padT + ph - (ph * v) / max;
     let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Histogram of dNBR for burned and unburned pixels">`;
     svg += `<line class="grid" x1="0" x2="${W}" y1="${padT}" y2="${padT}"/>`;
-    svg += `<text x="${W}" y="${padT - 4}" text-anchor="end">${fmt(max)} ha${clipped ? ' · axis clipped' : ''}</text>`;
+    svg += `<text x="${W}" y="${padT - 4}" text-anchor="end">${fmt(max)} ha${clipped ? ' (axis clipped)' : ''}</text>`;
     for (const [v, lab] of [[0.10, 'low'], [0.27, 'mod'], [0.44, ''], [0.66, 'high']]) {
       svg += `<line class="thr" x1="${x(v)}" x2="${x(v)}" y1="${padT}" y2="${H - padB}"/>`;
       if (lab) svg += `<text class="thr-l" x="${x(v) + 3}" y="${padT + 9}">${lab}</text>`;
@@ -477,7 +583,7 @@
       const x0 = b * bw + 0.6, w = Math.max(0.5, bw - 1.2);
       const yb = y(Math.min(bu[b], max)), yu = y(Math.min(bu[b] + un[b], max));
       svg += `<g class="bin" data-b="${b}">`;
-      if (un[b]) svg += `<rect x="${x0}" y="${yu}" width="${w}" height="${Math.max(0, yb - yu - (bu[b] ? 1 : 0))}" fill="var(--c-unburned)" rx="1"/>`;
+      if (un[b]) svg += `<rect x="${x0}" y="${yu}" width="${w}" height="${Math.max(0, yb - yu - (bu[b] ? 1 : 0))}" fill="var(--c-unburned)"/>`;
       if (bu[b]) svg += `<rect x="${x0}" y="${yb}" width="${w}" height="${H - padB - yb}" fill="var(--c-burned)"/>`;
       if (bu[b] + un[b] > max) svg += `<path class="brk" d="M${x0 - 1} ${padT + 8} l${w + 2} -3 v3 l${-w - 2} 3 z"/>`;
       svg += `<rect class="hit" x="${b * bw}" y="0" width="${bw}" height="${H}"/></g>`;
@@ -497,7 +603,7 @@
   function countUp(el, target) {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduce || target < 10) { el.textContent = fmt(target); return; }
-    const t0 = performance.now(), dur = 900;
+    const t0 = performance.now(), dur = 700;
     const tick = (now) => {
       // rAF timestamps can precede t0 by a frame; clamp so the first frame is never negative
       const k = Math.min(1, Math.max(0, (now - t0) / dur)), e = 1 - Math.pow(1 - k, 3);
@@ -521,7 +627,32 @@
       aoi: { type: 'Polygon', coordinates: [aoiRingForResult] },
       stats: result.stats, classes: B.CLASS_NAMES, scenes: result.scenes,
       options: result.options, model: result.model,
+      ...(result.saved ? { saved_result: result.created } : {}),
     };
     download(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }), baseName() + '_summary.json');
+  };
+
+  /* ------------------------------------------------- hooks for tools/make_saved.py */
+  // Packs the current live result as a saved result: numbers + rendered map layers.
+  window.BurnMapApp = {
+    presets: PRESETS.map((p) => p.name),
+    slugOf,
+    snapshot() {
+      if (!result || result.saved) throw new Error('no live result');
+      const layers = { burn: 'burn.png', dnbr: 'dnbr.webp', mask: 'mask.png', pre: 'pre.webp', post: 'post.webp' };
+      const images = {};
+      for (const [k, file] of Object.entries(layers)) {
+        const canvas = B.renderLayer(result, lookup, k);
+        images[file] = file.endsWith('.png') ? canvas.toDataURL('image/png') : canvas.toDataURL('image/webp', 0.82);
+      }
+      const data = {
+        version: 1, preset: areaName, created: new Date().toISOString().slice(0, 10),
+        before: result.before, after: result.after, tile: result.tile, tiles: result.tiles,
+        options: result.options, model: result.model, stats: result.stats, scenes: result.scenes,
+        grid: { pixelHa: result.grid.pixelHa, aoiCount: result.grid.aoiCount, res: result.grid.res },
+        bounds: lookup.bounds, severity: severityData(result), hist: histData(result), layers,
+      };
+      return { data, images };
+    },
   };
 })();

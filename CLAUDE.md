@@ -4,13 +4,16 @@ Student project (Mata Kuliah AI, SDG 13). Maps burn scars from Indonesia's 2026 
 
 - **The brief** is `burnmap-claude-code-prompt.md` (untracked, in the repo root). Re-read it when resuming.
 - **Progress, key numbers and decisions** live in `PROGRESS.md`. Keep it current.
-- **Branch:** `indonesia-model`. Commit after each phase. Never push or open a PR without asking (exception from the team: when a step needs their input, push the branch first, then ask).
+- **Branch:** `indonesia-model` (model work); `indonesia-model-1.1` (UI redesign, saved presets, before/after layers; branched from it). Commit after each phase. Never push or open a PR without asking (exception from the team: when a step needs their input, push the branch first, then ask).
 
 ## Architecture
 
 | File | Role |
 |---|---|
-| `index.html`, `style.css`, `app.js` | Static Leaflet UI: presets, drawing, model loader, results, exports |
+| `index.html`, `style.css`, `app.js` | Static Leaflet UI: presets, drawing, model loader, results, exports, saved results, tab-title progress / notification |
+| `theme.js` | Light/dark toggle; each page's `<head>` has a one-line snippet that sets `data-theme` before paint |
+| `method.html` | Method & results page (numbers copied from `report/RESULTS.md`; keep them in sync) |
+| `presets/` | Saved preset results from `tools/make_saved.py` (index.js + per-preset result.js and layer images); loaded with script tags so `file://` works |
 | `engine.js` | Browser pipeline: AOI → MGRS tiles → scene listing from `sentinel-cogs` → clear-sky composite → NBR/NBR2 → features → model → water exclusion → 3×3 majority → stats/exports |
 | `model.json` / `model.js` | Shipped model (`model.js` = `window.BURNSCAN_MODEL = …`, so `file://` works) |
 | `train/pipeline.py` | Python twin of engine.js (discovery, grid, compositing, features, model, majority, stats). 20 m, one UTM zone |
@@ -22,6 +25,8 @@ Student project (Mata Kuliah AI, SDG 13). Maps burn scars from Indonesia's 2026 
 | `models/` | Model archive (`starter-logreg-v1.json` = the original starter; `idn-logreg-v1.json` = shipped) |
 | `tests/` | `node --test tests/*.test.js` (Python↔JS parity fixtures), `node tests/bench.js model.json` |
 | `lib/` | Bundled Leaflet, Leaflet.draw, geotiff.js, proj4, mgrs. No CDN, no build step |
+
+Display-only: `composite()` also stores a false-colour RGB per pixel (R = B12, G = B8A, B = B12 soft stretch) for the Before/After map layers. The classifier never reads it, so it is not mirrored in `pipeline.py`.
 
 Features (order matters): `dNBR, postNBR, preNBR, dNBR2`. NBR = (B8A−B12)/(B8A+B12), NBR2 = (B11−B12)/(B11+B12), d* = pre − post.
 
@@ -50,6 +55,7 @@ tools/get_data.sh                                            # Gaveau maps, refe
 .venv/Scripts/python train/extract.py --year 2019 --target 30 --workers 6   # 2023: --target 15
 .venv/Scripts/python train/train.py cv      # then: select, test (once!), final
 node --test tests/*.test.js                 # parity of model.json in the browser evaluator
+.venv/Scripts/python tools/make_saved.py    # regenerate saved preset results (after any model/engine/preset change)
 
 # headless run / parity check on the 2026 test box (app: 12,362 ha with the starter model; 4,350 ha trained)
 .venv/Scripts/python tools/run_aoi.py --bbox 114.79 -2.83 114.93 -2.67 --before 2026-07-31 --after 2026-10-01 \
