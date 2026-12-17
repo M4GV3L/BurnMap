@@ -61,6 +61,8 @@ SOFTWARE.
 
 ## geotiff 2.1.3
 
+Patched (BurnMap, 2026-12-17): one-character fix in `BlockedSource.readSliceData`, `Math.floor(r/blockSize)` → `Math.floor((r-1)/blockSize)`. Without it, a read whose byte range ends exactly on a 64 KB block boundary asks for a block that was never fetched and fails with "Cannot read properties of undefined (reading 'offset')".
+
 ```
 The MIT License (MIT)
 

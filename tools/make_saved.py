@@ -54,6 +54,7 @@ def main():
     ap.add_argument("presets", nargs="*", help="preset names (default: all)")
     ap.add_argument("--expect-ha", type=float, help="fail unless the (single) preset gives this, ±0.5%%")
     ap.add_argument("--timeout", type=float, default=3600, help="seconds per preset")
+    ap.add_argument("--attempts", type=int, default=3, help="runs per preset until one has no skipped scenes")
     a = ap.parse_args()
 
     class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -76,20 +77,30 @@ def main():
             errors = []
             handler = lambda m: errors.append(m.text) if m.type == "error" else None  # noqa: E731
             page.on("console", handler)
-            page.goto(url)
-            page.wait_for_selector("#preset optgroup", state="attached")
-            value = page.eval_on_selector("#preset", "(s, n) => [...s.options].find(o => o.text === n)?.value", name)
-            if value is None:
-                print(f"preset not found: {name}", flush=True); ok = False; continue
-            page.select_option("#preset", value)
-            page.wait_for_function("!document.getElementById('run').disabled")
-            page.wait_for_timeout(500)
-            t0 = time.time()
-            page.click("#run")
-            page.wait_for_function("!document.getElementById('run').classList.contains('busy')", timeout=a.timeout * 1000)
-            live = page.evaluate("() => window.__burnscan && !window.__burnscan.saved")
-            if not live:
-                print(f"FAIL {name}: run did not finish ({errors[-1:] or page.inner_text('#pStage')})", flush=True)
+            clean = False
+            for attempt in range(1, a.attempts + 1):
+                errors.clear()
+                page.goto(url)
+                page.wait_for_selector("#preset optgroup", state="attached")
+                value = page.eval_on_selector("#preset", "(s, n) => [...s.options].find(o => o.text === n)?.value", name)
+                if value is None:
+                    break
+                page.select_option("#preset", value)
+                page.wait_for_function("!document.getElementById('run').disabled")
+                page.wait_for_timeout(500)
+                t0 = time.time()
+                page.click("#run")
+                page.wait_for_function("!document.getElementById('run').classList.contains('busy')", timeout=a.timeout * 1000)
+                state = page.evaluate("() => { const r = window.__burnscan; return r && !r.saved ? r.skipped : null }")
+                if state is None:
+                    print(f"  attempt {attempt}: {name} did not finish ({errors[-1:] or page.inner_text('#pStage')})", flush=True)
+                elif state["items"] or state["offsetChecks"]:
+                    print(f"  attempt {attempt}: {name} skipped {state} after retries; running again", flush=True)
+                else:
+                    clean = True
+                    break
+            if not clean:
+                print(f"FAIL {name}: no clean run in {a.attempts} attempts (existing saved result kept)", flush=True)
                 ok = False; page.remove_listener("console", handler); continue
             snap = page.evaluate("() => { const s = window.BurnMapApp.snapshot();"
                                  " s.data.hist.bu = s.data.hist.bu.map(v => +v.toFixed(4));"

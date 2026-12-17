@@ -477,6 +477,11 @@
     warn.textContent = `${fmt(s.obscuredPct, 0)}% of the area couldn't be seen clearly on both dates, so the burned area is a minimum. ` +
       'A longer search window or a later after date can help.';
 
+    const sk = result.skipped || {};
+    $('netWarn').hidden = !(sk.items || sk.offsetChecks);
+    $('netWarn').textContent = 'The image archive did not respond for part of this run, even after retries' +
+      (sk.items ? `, so ${sk.items} Sentinel-2 scene(s) were skipped` : '') + '. Running it again may give a slightly different result.';
+
     const passes = [...result.scenes.pre, ...result.scenes.post].map((x) => x.date);
     renderTimeline(passes);
     const rt = $('runTitle');
