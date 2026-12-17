@@ -11,6 +11,7 @@ Student project (Mata Kuliah AI, SDG 13). Maps burn scars from Indonesia's 2026 
 | File | Role |
 |---|---|
 | `index.html`, `style.css`, `app.js` | Static Leaflet UI: presets, drawing, model loader, results, exports, saved results, tab-title progress / notification |
+| `theme.js` | Light/dark toggle; each page's `<head>` has a one-line snippet that sets `data-theme` before paint |
 | `method.html` | Method & results page (numbers copied from `report/RESULTS.md`; keep them in sync) |
 | `presets/` | Saved preset results from `tools/make_saved.py` (index.js + per-preset result.js and layer images); loaded with script tags so `file://` works |
 | `engine.js` | Browser pipeline: AOI → MGRS tiles → scene listing from `sentinel-cogs` → clear-sky composite → NBR/NBR2 → features → model → water exclusion → 3×3 majority → stats/exports |

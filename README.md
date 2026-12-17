@@ -21,6 +21,8 @@ Then open http://localhost:8000. You can also just double-click `index.html`; al
 
 The map opens centred on Indonesia. Pick a preset (for example *Central Kalimantan test box (2026)*): its **saved result** opens instantly. Press **Run live** to download the imagery again, or draw your own area and press **Map burned area**. Presets are grouped: Indonesia 2026 (no ground truth), Indonesia 2019 & 2023, and fires outside the training region (US / Canada). A live run takes from under a minute to several minutes for large areas; while it runs, the tab title shows the progress, and the app can send a notification when it's done.
 
+**Light and dark mode:** follows your system setting; the button in the header switches it and remembers the choice. The header stays at the top while you scroll.
+
 **Map layers:** the burn map, dNBR, clouds/smoke, and the **Before** and **After** Sentinel-2 images in infrared false colour (green = healthy vegetation, red-brown = freshly burned), so you can check why land was called burned. **Method & results** (`method.html`) explains the method and accuracy for a general reader.
 
 **Saved results** (`presets/`) are produced by the app itself in headless Edge (`python tools/make_saved.py`, needs Playwright), so they equal a live run exactly. The app only offers one while the model and advanced settings match. Rerun the script after changing the model, `engine.js` or a preset.
@@ -117,6 +119,7 @@ Score any model JSON on a year's fires: `python train/train.py evaluate --model 
 ```
 index.html, style.css, app.js   UI (Leaflet map, presets, drawing, results)
 method.html                     method & results page for general readers
+theme.js                        light/dark toggle (the page <head> sets the theme before first paint)
 presets/                        saved preset results (tools/make_saved.py)
 engine.js                       pipeline: discovery, masking, compositing, NBR, model, GeoTIFF export
 model.json / model.js           shipped classifier (model.js = same data, loadable from file://)
